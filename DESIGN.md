@@ -12,6 +12,14 @@ colors:
   index-text: "#504738"
   selected-text: "#603e0f"
   hover: "#eae5da"
+  note: "#283e4c"
+  note-ground: "#edf1f3"
+  tip: "#254934"
+  tip-ground: "#ecf2e9"
+  warning: "#673e0c"
+  warning-ground: "#faf0d8"
+  unresolved: "#884120"
+  field-border: "#c9c0ae"
 typography:
   title:
     fontFamily: "Source, Georgia, serif"
@@ -116,3 +124,7 @@ Keep panels square. Soften interactive rows and code edges. Use thin outline ico
 
 - **Don't** let hover obscure the gold selection.
 - **Don't** animate folder turns when the reader prefers reduced motion.
+
+## Reading controls
+
+Keep file and content search above the tree. Use the same gold for keyboard selection and the active file. Show matching parent paths and excerpts in smaller sans text. The path bar holds a compact outline disclosure. Properties precede the article and backlinks follow it. Callouts pair a written label with a subtle blue, green or amber ground. On narrow screens the outline stays within the viewport and the tree starts closed.

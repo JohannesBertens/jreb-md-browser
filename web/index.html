@@ -20,6 +20,37 @@
         </svg>
         <strong></strong>
       </header>
+      <div id="finder" role="search">
+        <label class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Find files"
+            placeholder="Find files"
+            autocomplete="off"
+            aria-controls="results"
+            aria-keyshortcuts="/"
+          />
+          <kbd>/</kbd>
+        </label>
+        <div class="scope">
+          <label
+            ><input
+              type="radio"
+              name="scope"
+              value="files"
+              checked
+            />Files</label
+          >
+          <label
+            ><input type="radio" name="scope" value="content" />Contents</label
+          >
+        </div>
+      </div>
+      <div id="results" hidden></div>
       <div id="tree"></div>
     </nav>
     <main>
@@ -35,8 +66,16 @@
           </svg>
         </button>
         <span></span>
+        <details id="outline" hidden>
+          <summary>On this page</summary>
+          <div></div>
+        </details>
       </header>
       <article>Opening folder…</article>
+      <details id="backlinks" hidden>
+        <summary>Backlinks</summary>
+        <div></div>
+      </details>
     </main>
   </body>
 </html>

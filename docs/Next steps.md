@@ -1,12 +1,12 @@
 # Next steps
 
-The first version opens a local folder, reveals the current file, and renders ordinary Markdown links, pictures and diagrams. The next release should make it easier to **find a note and follow its references** without changing anything on disk.
+The first version opens a local folder, reveals the current file, and renders ordinary Markdown links, pictures and diagrams. The reader now makes it easier to **find a note and follow its references** without changing anything on disk.
 
-These are proposals. You can try the existing reader with the [project README](../README.md).
+All five features below are implemented. The original implementation plan and acceptance tests are preserved here. Try the reader with the [project README](../README.md).
 
-## What to build first
+## Features
 
-| Priority | Reader’s question | Proposed feature |
+| Priority | Reader’s question | Feature |
 | --- | --- | --- |
 | 1 | Where did I put that note? | Find a file by name or path |
 | 2 | Which page does this reference mean? | Wiki links and image embeds |
@@ -80,8 +80,19 @@ Support [callouts](https://obsidian.md/help/callouts) by recognizing a marker at
 
 ## Release checklist
 
-- [ ] Run browser tests against a project tree and a personal notes folder.
-- [ ] Test without internet access using local images, fonts and Mermaid.
-- [ ] Check the tree, results and outline using only the keyboard.
-- [ ] Confirm that browsing leaves the original files unchanged.
-- [ ] Test the packed CLI from an unrelated directory before publishing to npm.
+- [x] Run browser tests against a project tree and a personal notes folder.
+- [x] Test without internet access using local images, fonts and Mermaid.
+- [x] Check the tree, results and outline using only the keyboard.
+- [x] Confirm that browsing leaves the original files unchanged.
+- [x] Test the packed CLI from an unrelated directory before publishing to npm.
+
+## Local performance check
+
+One run on Node.js 22 used generated Markdown files of about 1 KB each. Times start at module import and exclude installation and browser rendering. Memory is the Node process’s resident set before and after the first search.
+
+| Files | Listening | Index listing and first page ready | First search | Repeat search | Memory |
+| --- | --- | --- | --- | --- | --- |
+| 20 | 78 ms | 124 ms | 15 ms | 3 ms | 75 to 86 MiB |
+| 2,000 | 77 ms | 190 ms | 230 ms | 43 ms | 90 to 123 MiB |
+
+These figures describe the test machine and synthetic files. Larger notes, syntax highlighting and slower storage can change the results.

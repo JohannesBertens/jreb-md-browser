@@ -328,12 +328,262 @@ li:has(> input[type='checkbox']) {
   max-width: 100%;
   vertical-align: baseline;
 }
-figure svg {
-  min-width: min(100%, 32rem);
+.diagram {
+  overflow-x: auto;
+}
+.diagram:focus-visible {
+  outline-offset: -2px;
+}
+.diagram + figcaption {
+  font:
+    0.9rem Sans,
+    sans-serif;
+  color: var(--muted);
 }
 @media (max-width: 720px) {
   pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+}
+#finder {
+  padding: 1rem 1rem 0;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--paper);
+  border: 1px solid #c9c0ae;
+  padding: 0.42rem 0.65rem;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.field svg {
+  width: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  flex: none;
+}
+.field input {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  outline: none;
+}
+.field input::placeholder {
+  color: var(--muted);
+}
+.field:focus-within {
+  outline: 2px solid var(--accent);
+}
+kbd {
+  font:
+    0.85rem Sans,
+    sans-serif;
+}
+.scope {
+  display: flex;
+  gap: 1.1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.scope label {
+  position: relative;
+  padding: 0.6rem 0 0.45rem;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 550;
+}
+.scope label:has(:checked) {
+  color: var(--accent);
+  box-shadow: 0 2px var(--accent);
+}
+.scope input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.scope label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+#results {
+  padding: 0.75rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#results [role='status'] {
+  padding: 0.25rem 0.7rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+#results button {
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+}
+#results a,
+#backlinks a {
+  display: block;
+  line-height: 1.35;
+  padding: 0.55rem 0.7rem;
+}
+#results a:before {
+  display: none;
+}
+#results a.selected {
+  background: var(--gold);
+  color: var(--ink);
+}
+#results small,
+#backlinks small {
+  display: block;
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+#results .selected small {
+  color: var(--ink);
+}
+main > header {
+  position: relative;
+}
+#outline {
+  flex: none;
+  margin-left: auto;
+}
+#outline summary {
+  padding: 0.5rem;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+#outline div {
+  position: absolute;
+  z-index: 2;
+  right: 1.25rem;
+  top: 3.3rem;
+  width: min(21rem, 100% - 2.5rem);
+  max-height: 65dvh;
+  overflow: auto;
+  background: var(--paper);
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+#outline a {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 0.35rem 0.7rem;
+  overflow-wrap: anywhere;
+}
+#outline a:hover,
+#backlinks a:hover {
+  background: var(--linen);
+}
+article {
+  margin-bottom: 3rem;
+}
+#backlinks {
+  width: min(68ch, 100% - 3rem);
+  margin: 0 auto 15vh;
+  font:
+    1.16rem Source,
+    serif;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.75rem;
+  overflow-wrap: anywhere;
+}
+#backlinks > * {
+  font:
+    1rem/1.5 Sans,
+    sans-serif;
+}
+#backlinks summary {
+  font-weight: 600;
+}
+#backlinks div {
+  padding: 0.5rem;
+}
+#backlinks a {
+  color: var(--accent);
+  text-decoration: none;
+}
+#backlinks strong {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.properties {
+  font:
+    1rem Sans,
+    sans-serif;
+  border-block: 1px solid var(--rule);
+  margin-bottom: 1.25rem;
+}
+.properties + h1 {
+  margin-top: 0.7em;
+}
+.properties dl {
+  padding: 0 1rem;
+}
+.callout {
+  margin: 1.4em 0;
+  padding: 1rem 1.25rem;
+  border-radius: 5px;
+  background: #edf1f3;
+  color: #283e4c;
+}
+.callout.tip {
+  color: #254934;
+  background: #ecf2e9;
+}
+.callout.warning {
+  color: #673e0c;
+  background: #faf0d8;
+}
+.callout > strong,
+.callout > summary {
+  font:
+    650 1.05rem Sans,
+    sans-serif;
+  color: inherit;
+}
+.callout > summary {
+  padding: 0;
+}
+.callout > summary:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.callout > :last-child {
+  margin-bottom: 0;
+}
+.callout > :nth-child(2) {
+  margin-top: 0.55rem;
+}
+.missing,
+.choices small {
+  color: #884120;
+}
+.choices small {
+  display: block;
+  font:
+    1rem Sans,
+    sans-serif;
+}
+@media (max-width: 720px) {
+  #backlinks {
+    font-size: 1.08rem;
+  }
+  main > header {
+    gap: 0.4rem;
+    padding-inline: 1rem;
+  }
+  #outline summary {
+    padding: 0.4rem;
   }
 }

@@ -75,7 +75,7 @@ broken
   await page.locator('figure svg').waitFor()
   await page.getByText(/Could not render/).waitFor()
   assert.equal(await page.locator('td').count(), 2)
-  assert.ok(await page.locator('input').isChecked())
+  assert.ok(await page.getByRole('checkbox').isChecked())
   assert.ok(await page.locator('sup').count())
   assert.ok(await page.locator('pre .hljs-keyword').count())
   await page.getByText('Next').click()
