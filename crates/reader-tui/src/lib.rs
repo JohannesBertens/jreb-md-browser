@@ -1,0 +1,93 @@
+mod app;
+mod layout;
+mod worker;
+
+use crossterm::{
+    cursor::{Hide, Show},
+    event::{self, Event, KeyEventKind},
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use ratatui::{Terminal, backend::CrosstermBackend};
+use reader_core::Workspace;
+use std::{
+    io::{self, IsTerminal},
+    sync::Arc,
+    time::Duration,
+};
+pub type Handoff<'a> = dyn FnMut(&str, &str) -> io::Result<String> + 'a;
+
+struct Screen;
+impl Screen {
+    fn enter() -> io::Result<Self> {
+        enable_raw_mode()?;
+        let screen = Self;
+        execute!(io::stdout(), EnterAlternateScreen, Hide)?;
+        Ok(screen)
+    }
+}
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let _ = execute!(io::stdout(), Show, LeaveAlternateScreen);
+        let _ = disable_raw_mode();
+    }
+}
+pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<()> {
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        return Err(io::Error::other("tui requires an interactive terminal"));
+    }
+    #[cfg(unix)]
+    use signal_hook::{consts::signal::*, iterator::Signals};
+    #[cfg(unix)]
+    let mut signals = Signals::new([SIGTERM, SIGINT, SIGHUP, SIGTSTP, SIGCONT])?;
+    let mut screen = Screen::enter()?;
+    let mut term = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+    let mut app = app::App::new(ws, handoff.is_some());
+    let mut dirty = true;
+    loop {
+        #[cfg(unix)]
+        for signal in signals.pending() {
+            match signal {
+                SIGTERM | SIGINT | SIGHUP => return Ok(()),
+                SIGTSTP => {
+                    drop(screen);
+                    signal_hook::low_level::raise(SIGSTOP)?;
+                    screen = Screen::enter()?;
+                    term.clear()?;
+                    dirty = true
+                }
+                SIGCONT => {
+                    term.clear()?;
+                    dirty = true
+                }
+                _ => (),
+            }
+        }
+        dirty |= app.update();
+        if dirty {
+            term.draw(|frame| app.draw(frame))?;
+            dirty = false
+        }
+        if event::poll(Duration::from_millis(32))? {
+            match event::read()? {
+                Event::Key(key) if key.kind != KeyEventKind::Release => {
+                    #[cfg(unix)]
+                    if key.modifiers.contains(event::KeyModifiers::CONTROL)
+                        && key.code == event::KeyCode::Char('z')
+                    {
+                        signal_hook::low_level::raise(SIGTSTP)?;
+                        continue;
+                    }
+                    if !app.key(key, &mut handoff) {
+                        break;
+                    }
+                    dirty = true
+                }
+                Event::Resize(..) => dirty = true,
+                _ => (),
+            }
+        }
+    }
+    drop(screen);
+    Ok(())
+}

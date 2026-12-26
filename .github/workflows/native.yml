@@ -1,0 +1,58 @@
+name: md-explorer
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - name: Build without browser assets
+        run: cargo build --locked --release -p md-explorer --no-default-features --target-dir target/tui-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terminal-${{ matrix.os }}
+          path: |
+            target/tui-only/release/md-explorer
+            target/tui-only/release/md-explorer.exe
+          if-no-files-found: error
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p md-explorer
+      - run: npm run stage
+      - name: Pack native command and launcher
+        run: npm pack ./dist/native ./dist/launcher
+      - name: Check offline installation
+        if: runner.os != 'Windows'
+        run: node tests/package.mjs
+      - name: Browser and PTY journeys
+        if: runner.os == 'Linux'
+        env:
+          MD_BINARY: target/release/md-explorer
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          npx playwright install --with-deps chromium
+          npm test
+          npm run test:native
+          python3 -m venv "$RUNNER_TEMP/pty"
+          source "$RUNNER_TEMP/pty/bin/activate"
+          pip install pexpect pyte
+          python tests/terminal.py target/tui-only/release/md-explorer --only
+          python tests/terminal.py target/release/md-explorer
+          MD_TEST_PTY=1 node tests/package.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: md-explorer-${{ matrix.os }}
+          path: |
+            dist/native/
+            *.tgz

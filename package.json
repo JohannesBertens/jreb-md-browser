@@ -1,10 +1,10 @@
 {
   "name": "jreb-md-browser",
-  "version": "0.1.0",
-  "description": "Read local Markdown files in your browser",
+  "version": "0.2.0",
+  "description": "Read local Markdown in a browser or terminal",
   "type": "module",
   "bin": {
-    "jreb-md-browser": "cli.js"
+    "md-explorer": "cli.js"
   },
   "files": [
     "cli.js",
@@ -19,7 +19,9 @@
   },
   "scripts": {
     "start": "node cli.js",
-    "test": "node --test"
+    "test": "node --test",
+    "stage": "node packaging/stage.mjs",
+    "test:native": "node tests/native.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^6.0.0",
@@ -36,6 +38,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@highlightjs/cdn-assets": "^11.13.0",
     "playwright": "^1.66.1"
   }
 }

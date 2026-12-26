@@ -2,6 +2,12 @@
 import open from 'open'
 import { start } from './server.js'
 
+if (process.argv.slice(2).includes('tui')) {
+  console.error(
+    'Terminal mode needs the native md-explorer build. See the README for build instructions.',
+  )
+  process.exit(1)
+}
 const lan = process.argv.includes('--lan')
 const { url, hosts } = await start(process.cwd(), { lan })
 if (lan)

@@ -4,7 +4,7 @@
 
 ## Platform
 
-web
+Web and terminal
 
 ## Users
 
@@ -16,7 +16,7 @@ Use Node.js with plain browser JavaScript.
 
 ## Product purpose
 
-Start in any directory, print a local URL and open the default browser when available. Browse files on the left and read the selected document on the right. Follow links between files and render Markdown, images and Mermaid diagrams inline. Keep the initial scope to reading.
+Start in any directory, print a local URL and open the default browser when available. Browse files on the left and read the selected document on the right. Follow links between files and render Markdown, images and Mermaid diagrams inline. In a terminal, support the same navigation, search and document structure with keyboard controls and text alternatives for images and diagrams. Keep both readers read-only.
 
 ## Finding and following notes
 

@@ -1,0 +1,717 @@
+use crate::{
+    Handoff,
+    layout::{Action, Page, accent, clean},
+    worker::{Answer, Job, Worker},
+};
+use crossterm::event::{KeyCode as K, KeyEvent, KeyModifiers as M};
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::Stylize,
+    text::Line,
+    widgets::{Block, Borders, Paragraph},
+};
+use reader_core::{Catalog, Destination, Document, Kind, Node, Workspace, basename};
+use std::{collections::HashSet, sync::Arc};
+use unicode_segmentation::UnicodeSegmentation;
+
+#[derive(Clone, Default)]
+struct Position {
+    file: String,
+    fragment: String,
+    source: usize,
+    focus: Option<usize>,
+    toggles: HashSet<usize>,
+    revision: u64,
+}
+impl Position {
+    fn at(file: String, fragment: String) -> Self {
+        Self {
+            file,
+            fragment,
+            ..Default::default()
+        }
+    }
+}
+#[derive(Clone)]
+struct Entry {
+    label: String,
+    go: Position,
+    folder: bool,
+}
+#[derive(PartialEq, Clone, Copy)]
+enum Mode {
+    Read,
+    Tree,
+    Files,
+    Contents,
+    Outline,
+    Backlinks,
+    Choose,
+}
+impl Mode {
+    fn prompt(self) -> bool {
+        matches!(self, Self::Files | Self::Contents)
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Files => "Find files",
+            Self::Contents => "Search contents",
+            Self::Outline => "On this page",
+            Self::Backlinks => "Backlinks",
+            Self::Choose => "Choose a path",
+            Self::Read => "Reading",
+            _ => "Files",
+        }
+    }
+}
+fn reveal(n: &Node, id: &str, changes: &mut HashSet<usize>) -> bool {
+    if matches!(&n.kind,Kind::Heading(_,name)|Kind::Anchor(name) if name==id) {
+        return true;
+    }
+    if n.children.iter().any(|c| reveal(c, id, changes)) {
+        if let Kind::Callout {
+            open: Some(open), ..
+        } = n.kind
+        {
+            if open {
+                changes.remove(&n.span.start);
+            } else {
+                changes.insert(n.span.start);
+            }
+        }
+        return true;
+    }
+    false
+}
+
+pub struct App {
+    folder: String,
+    catalog: Arc<Catalog>,
+    worker: Worker,
+    doc: Option<Document>,
+    position: Position,
+    pending: Option<Position>,
+    history: Vec<Position>,
+    mode: Mode,
+    previous: Mode,
+    tree: Vec<Entry>,
+    expanded: HashSet<String>,
+    tree_index: usize,
+    matches: Vec<Entry>,
+    selected: usize,
+    query: String,
+    page: Page,
+    width: usize,
+    height: usize,
+    top: usize,
+    left: u16,
+    status: String,
+    web: bool,
+    help: bool,
+}
+impl App {
+    pub fn new(ws: Arc<Workspace>, web: bool) -> Self {
+        let mut a = Self {
+            folder: ws.folder.clone(),
+            catalog: ws.catalog(),
+            worker: Worker::start(ws),
+            doc: None,
+            position: Position::default(),
+            pending: None,
+            history: vec![],
+            mode: Mode::Read,
+            previous: Mode::Read,
+            tree: vec![],
+            expanded: HashSet::new(),
+            tree_index: 0,
+            matches: vec![],
+            selected: 0,
+            query: String::new(),
+            page: Page::default(),
+            width: 0,
+            height: 1,
+            top: 0,
+            left: 0,
+            status: String::new(),
+            web,
+            help: false,
+        };
+        a.build_tree();
+        a.load(Position::default(), false);
+        a
+    }
+    fn build_tree(&mut self) {
+        self.tree.clear();
+        let mut seen = HashSet::new();
+        for file in &self.catalog.files {
+            let mut depth = 0;
+            let mut visible = true;
+            for (i, _) in file.match_indices('/') {
+                let path = &file[..i];
+                let expanded = self.expanded.contains(path);
+                if seen.insert(path) {
+                    self.tree.push(Entry {
+                        label: format!(
+                            "{}{} {}",
+                            "  ".repeat(depth),
+                            if expanded { "▾" } else { "▸" },
+                            basename(path)
+                        ),
+                        folder: true,
+                        go: Position::at(path.into(), String::new()),
+                    });
+                }
+                if !expanded {
+                    visible = false;
+                    break;
+                }
+                depth += 1
+            }
+            if visible {
+                self.tree.push(Entry {
+                    label: format!("{}  {}", "  ".repeat(depth), basename(file)),
+                    folder: false,
+                    go: Position::at(file.clone(), String::new()),
+                })
+            }
+        }
+        self.tree_index = self.tree_index.min(self.tree.len().saturating_sub(1));
+    }
+    fn current(&self) -> Position {
+        let mut pos = self.position.clone();
+        pos.source = self.page.rows.get(self.top).map_or(0, |r| r.source);
+        pos.fragment.clear();
+        pos
+    }
+    fn load(&mut self, mut pos: Position, remember: bool) {
+        if remember && self.doc.is_some() {
+            self.history.push(self.current())
+        }
+        if pos.file.is_empty() && !pos.fragment.is_empty() {
+            pos.file = self.position.file.clone()
+        }
+        self.status = "Opening…".into();
+        self.worker.submit(Job::Read(pos.file.clone()));
+        self.pending = Some(pos);
+        self.mode = Mode::Read;
+        self.left = 0
+    }
+    fn layout(&mut self, source: usize) {
+        if let Some(doc) = &self.doc {
+            self.page = Page::render(doc, self.width, &self.position.toggles);
+            self.top = self.page.source_row(source);
+        }
+    }
+    pub fn update(&mut self) -> bool {
+        let mut dirty = false;
+        while let Ok(reply) = self.worker.replies.try_recv() {
+            if !self.worker.current(reply.generation)
+                || reply.catalog.revision < self.catalog.revision
+            {
+                continue;
+            }
+            dirty = true;
+            self.status.clear();
+            self.catalog = reply.catalog;
+            self.build_tree();
+            match reply.result {
+                Err(e) => {
+                    self.pending = None;
+                    self.status = format!("Cannot open or search: {e} · r to refresh")
+                }
+                Ok(Answer::Page(doc)) => {
+                    let mut pos = self.pending.take().unwrap_or_default();
+                    let Some(doc) = doc else {
+                        self.doc = None;
+                        self.position = Position::default();
+                        self.page = Page::default();
+                        self.status = "No Markdown files found. Press r to refresh.".into();
+                        continue;
+                    };
+                    if doc.revision != self.catalog.revision {
+                        self.load(pos, false);
+                        continue;
+                    }
+                    if pos.revision != 0 && pos.revision != doc.revision {
+                        pos.source = 0;
+                        pos.focus = None;
+                        pos.toggles.clear();
+                        self.status = "Folder changed · returned to document start".into()
+                    }
+                    pos.revision = doc.revision;
+                    pos.file = doc.file.clone();
+                    for (i, _) in pos.file.match_indices('/') {
+                        self.expanded.insert(pos.file[..i].into());
+                    }
+                    self.build_tree();
+                    self.tree_index = self
+                        .tree
+                        .iter()
+                        .position(|e| e.go.file == pos.file)
+                        .unwrap_or_default();
+                    if !pos.fragment.is_empty() {
+                        reveal(&doc.root, &pos.fragment, &mut pos.toggles);
+                    }
+                    self.position = pos;
+                    self.doc = Some(doc);
+                    self.layout(self.position.source);
+                    if !self.position.fragment.is_empty() {
+                        if let Some(row) = self.page.anchors.get(&self.position.fragment) {
+                            self.top = *row
+                        } else {
+                            self.status = format!("Section not found: {}", self.position.fragment)
+                        }
+                    }
+                }
+                Ok(Answer::Matches(results)) => {
+                    if results.revision != self.catalog.revision {
+                        continue;
+                    }
+                    self.matches = results
+                        .results
+                        .into_iter()
+                        .map(|hit| Entry {
+                            label: format!("{}  ·  {}", hit.file, hit.excerpt),
+                            folder: false,
+                            go: Position {
+                                file: hit.file,
+                                source: hit.start,
+                                revision: hit.revision,
+                                ..Default::default()
+                            },
+                        })
+                        .collect();
+                    if results.truncated {
+                        self.status = "First 200 matches".into()
+                    }
+                }
+            }
+        }
+        dirty
+    }
+    fn overlay(&mut self, mode: Mode) {
+        if matches!(self.mode, Mode::Read | Mode::Tree) {
+            self.previous = self.mode
+        }
+        self.mode = mode;
+        self.selected = 0;
+        self.query.clear();
+        self.matches.clear();
+        self.status.clear();
+        match mode {
+            Mode::Outline => {
+                if let Some(doc) = &self.doc {
+                    self.matches = doc
+                        .outline
+                        .iter()
+                        .map(|h| Entry {
+                            label: format!(
+                                "{}{}",
+                                "  ".repeat(h.level.saturating_sub(1) as usize),
+                                h.text
+                            ),
+                            folder: false,
+                            go: Position::at(doc.file.clone(), h.id.clone()),
+                        })
+                        .collect()
+                }
+            }
+            Mode::Backlinks => {
+                self.status = "Finding backlinks…".into();
+                self.worker
+                    .submit(Job::Backlinks(self.position.file.clone()))
+            }
+            Mode::Files | Mode::Contents => self.search(),
+            _ => (),
+        }
+    }
+    fn search(&mut self) {
+        self.worker.cancel();
+        self.matches.clear();
+        self.selected = 0;
+        self.status.clear();
+        if self.mode == Mode::Contents {
+            if !self.query.trim().is_empty() {
+                self.status = "Searching…".into();
+                self.worker.submit(Job::Search(self.query.clone()))
+            }
+        } else {
+            self.matches = self
+                .catalog
+                .find(&self.query)
+                .into_iter()
+                .map(|file| Entry {
+                    label: file.clone(),
+                    go: Position::at(file, String::new()),
+                    folder: false,
+                })
+                .collect()
+        }
+    }
+    fn activate(&mut self) {
+        let Some(i) = self.position.focus else {
+            self.move_link(true);
+            return;
+        };
+        let Some((_, action)) = self.page.actions.get(i).cloned() else {
+            return;
+        };
+        match action {
+            Action::Toggle(pos) => {
+                if !self.position.toggles.remove(&pos) {
+                    self.position.toggles.insert(pos);
+                }
+                let top = self.top;
+                self.layout(0);
+                self.top = top.min(self.page.rows.len().saturating_sub(1));
+            }
+            Action::Go(destination) => match destination {
+                Destination::Local { file, fragment } => {
+                    self.load(Position::at(file, fragment), true)
+                }
+                Destination::Choices(paths, fragment) => {
+                    self.overlay(Mode::Choose);
+                    self.matches = paths
+                        .into_iter()
+                        .map(|file| Entry {
+                            label: file.clone(),
+                            folder: false,
+                            go: Position::at(file, fragment.clone()),
+                        })
+                        .collect()
+                }
+                Destination::External(url)
+                    if url.starts_with("https://") || url.starts_with("http://") =>
+                {
+                    if !url.chars().any(char::is_control) && open::that_detached(&url).is_ok() {
+                        self.status = "Opened external URL".into()
+                    } else {
+                        self.status = "Cannot open URL".into()
+                    }
+                }
+                Destination::Asset(path) => self.status = format!("Image: {path}"),
+                _ => self.status = "Unsupported destination".into(),
+            },
+        }
+    }
+    fn move_link(&mut self, forward: bool) {
+        let actions = &self.page.actions;
+        if actions.is_empty() {
+            self.status = "No links or disclosures".into();
+            return;
+        }
+        let i = match self.position.focus {
+            Some(i) if forward => (i + 1) % actions.len(),
+            Some(i) => (i + actions.len() - 1) % actions.len(),
+            None if forward => actions
+                .iter()
+                .position(|(r, _)| *r >= self.top)
+                .unwrap_or(0),
+            None => actions
+                .iter()
+                .rposition(|(r, _)| *r < self.top + self.height)
+                .unwrap_or(actions.len() - 1),
+        };
+        self.position.focus = Some(i);
+        let (row, action) = &actions[i];
+        if *row < self.top || *row >= self.top + self.height {
+            self.top = row.saturating_sub(2)
+        }
+        self.status = match action {
+            Action::Go(Destination::External(url)) => format!("Enter opens {url}"),
+            Action::Go(Destination::Local { file, fragment }) => format!(
+                "Enter → {file}{}",
+                if fragment.is_empty() {
+                    String::new()
+                } else {
+                    format!("#{fragment}")
+                }
+            ),
+            Action::Toggle(_) => "Enter toggles section".into(),
+            _ => "Enter to follow".into(),
+        };
+    }
+    pub fn key(&mut self, key: KeyEvent, handoff: &mut Option<&mut Handoff>) -> bool {
+        let ctrl = key.modifiers.contains(M::CONTROL);
+        let code = key.code;
+        if ctrl && code == K::Char('c') {
+            return false;
+        }
+        if self.help {
+            self.help = false;
+            return true;
+        }
+        if self.mode.prompt() {
+            match code {
+                K::Char(c) if !ctrl => {
+                    self.query.push(c);
+                    self.search();
+                    return true;
+                }
+                K::Backspace => {
+                    if let Some((i, _)) = self.query.grapheme_indices(true).next_back() {
+                        self.query.truncate(i);
+                        self.search()
+                    }
+                    return true;
+                }
+                _ => (),
+            }
+        }
+        if code == K::Char('q') {
+            return false;
+        }
+        if self.pending.is_some() {
+            return true;
+        }
+        self.status.clear();
+        if ctrl && code == K::Char('f') {
+            self.overlay(Mode::Contents);
+            return true;
+        }
+        if !matches!(self.mode, Mode::Read | Mode::Tree) {
+            match code {
+                K::Esc => {
+                    self.worker.cancel();
+                    self.mode = self.previous
+                }
+                K::Up => self.selected = self.selected.saturating_sub(1),
+                K::Down => {
+                    self.selected = (self.selected + 1).min(self.matches.len().saturating_sub(1))
+                }
+                K::Enter => {
+                    if let Some(e) = self.matches.get(self.selected) {
+                        self.load(e.go.clone(), true)
+                    }
+                }
+                _ => (),
+            }
+            return true;
+        }
+        match code {
+            K::Char('?') => self.help = true,
+            K::Tab | K::BackTab => {
+                self.mode = if self.mode == Mode::Read {
+                    Mode::Tree
+                } else {
+                    Mode::Read
+                }
+            }
+            K::Char('/') => self.overlay(Mode::Files),
+            K::Char('b') => self.overlay(Mode::Backlinks),
+            K::Char('o') => self.overlay(Mode::Outline),
+            K::Char('r') => {
+                let p = self.current();
+                self.worker.submit(Job::Refresh(p.file.clone()));
+                self.pending = Some(p);
+                self.status = "Refreshing…".into();
+                self.mode = Mode::Read;
+                self.left = 0;
+            }
+            K::Char('w') => {
+                if let Some(open) = handoff {
+                    let id = self
+                        .doc
+                        .as_ref()
+                        .and_then(|d| {
+                            d.outline
+                                .iter()
+                                .rfind(|h| h.offset <= self.current().source)
+                        })
+                        .map_or("", |h| &h.id);
+                    self.status = open(&self.position.file, id).unwrap_or_else(|e| e.to_string());
+                }
+            }
+            K::Backspace => {
+                if let Some(pos) = self.history.pop() {
+                    self.load(pos, false)
+                }
+            }
+            _ if self.mode == Mode::Tree => match code {
+                K::Up => self.tree_index = self.tree_index.saturating_sub(1),
+                K::Down => {
+                    self.tree_index = (self.tree_index + 1).min(self.tree.len().saturating_sub(1))
+                }
+                K::Enter => {
+                    if let Some(entry) = self.tree.get(self.tree_index).cloned() {
+                        if entry.folder {
+                            if !self.expanded.remove(&entry.go.file) {
+                                self.expanded.insert(entry.go.file);
+                            }
+                            self.build_tree()
+                        } else {
+                            self.load(entry.go, true)
+                        }
+                    }
+                }
+                K::Esc => self.mode = Mode::Read,
+                _ => (),
+            },
+            K::Char(']') => self.move_link(true),
+            K::Char('[') => self.move_link(false),
+            K::Enter => self.activate(),
+            K::Left => self.left = self.left.saturating_sub(5),
+            K::Right => self.left = self.left.saturating_add(5),
+            _ => {
+                self.position.focus = None;
+                let last = self.page.rows.len().saturating_sub(1);
+                self.top = match code {
+                    K::Home => 0,
+                    K::End => last.saturating_sub(self.height - 1),
+                    K::Up => self.top.saturating_sub(1),
+                    K::Down => (self.top + 1).min(last),
+                    K::PageDown | K::Char(' ') => (self.top + self.height).min(last),
+                    K::PageUp => self.top.saturating_sub(self.height),
+                    _ => self.top,
+                }
+            }
+        }
+        true
+    }
+    pub fn draw(&mut self, frame: &mut Frame) {
+        let area = frame.area();
+        let (w, h) = (area.width, area.height);
+        if h < 5 || w < 12 {
+            frame.render_widget("Resize", area);
+            return;
+        }
+        let wide = w >= 80;
+        let overlay = !matches!(self.mode, Mode::Read | Mode::Tree);
+        let side = if wide { (w / 4).clamp(22, 34) } else { 0 };
+        let width = (w - side - 3) as usize;
+        self.height = (h - 3) as usize;
+        if self.width != width {
+            let anchor = self.current().source;
+            self.width = width;
+            self.layout(anchor);
+        }
+        let title = format!(" {}  /  {}", self.folder, self.position.file);
+        frame.render_widget(
+            Line::styled(clean(&title), accent().bold()),
+            Rect::new(0, 0, w, 1),
+        );
+        if !overlay && (wide || self.mode == Mode::Tree) {
+            let size = if wide { side } else { w };
+            let rect = Rect::new(0, 1, size, h - 3);
+            frame.render_widget(Block::default().borders(Borders::RIGHT), rect);
+            draw_list(
+                frame,
+                &self.tree,
+                self.tree_index,
+                rect,
+                self.mode == Mode::Tree,
+            )
+        }
+        if !overlay && (wide || self.mode == Mode::Read) {
+            for (i, row) in self
+                .page
+                .rows
+                .iter()
+                .skip(self.top)
+                .take(self.height)
+                .enumerate()
+            {
+                let line = Paragraph::new(row.line(self.position.focus))
+                    .scroll((0, if row.code { self.left } else { 0 }));
+                frame.render_widget(line, Rect::new(side + 2, i as u16 + 1, w - side - 3, 1));
+            }
+        }
+        if overlay {
+            let field = format!(
+                " {}  {}{}",
+                self.mode.name(),
+                self.query,
+                if self.mode.prompt() { "▏" } else { "" }
+            );
+            frame.render_widget(Line::styled(clean(&field), accent()), Rect::new(0, 1, w, 1));
+            draw_list(
+                frame,
+                &self.matches,
+                self.selected,
+                Rect::new(1, 2, w - 1, h - 4),
+                true,
+            );
+            if self.matches.is_empty() && self.status.is_empty() {
+                frame.render_widget(
+                    if self.mode == Mode::Contents && self.query.is_empty() {
+                        " Type to search"
+                    } else {
+                        " No results"
+                    },
+                    Rect::new(0, 2, w, 1),
+                )
+            }
+        }
+        let status = if self.status.is_empty() {
+            format!(
+                " {}   {}/{}",
+                self.mode.name(),
+                self.top + 1,
+                self.page.rows.len().max(1)
+            )
+        } else {
+            format!(" {}", self.status)
+        };
+        frame.render_widget(Line::from(clean(&status)).dim(), Rect::new(0, h - 2, w, 1));
+        let keys = if overlay {
+            " ↑↓ select   Enter open   Esc return"
+        } else if w < 65 {
+            " Tab panes  / find  ? help  q quit"
+        } else {
+            " Tab panes  [] links  Enter open  / files  Ctrl+F text  ? help  q quit"
+        };
+        frame.render_widget(Line::styled(keys, accent()), Rect::new(0, h - 1, w, 1));
+        if self.help {
+            frame.render_widget(ratatui::widgets::Clear, area);
+            let mut help = vec![
+                " md-explorer",
+                " Tab         Files / reading",
+                " ↑ ↓         Move or scroll",
+                " ← →         Pan code",
+                " Enter       Follow or toggle",
+                " [ ]         Previous / next link",
+                " Backspace   Go back",
+                " /           Find files",
+                " Ctrl+F      Search contents",
+                " o           Outline",
+                " b           Backlinks",
+                " r           Refresh",
+                " Esc         Dismiss",
+                " q           Quit",
+            ];
+            if self.web {
+                help.push(" w           Open in browser")
+            }
+            frame.render_widget(Paragraph::new(help.join("\n")), area)
+        }
+    }
+}
+fn draw_list(frame: &mut Frame, entries: &[Entry], selected: usize, area: Rect, focus: bool) {
+    let start = selected
+        .saturating_sub(area.height as usize / 2)
+        .min(entries.len().saturating_sub(area.height as usize));
+    for (i, entry) in entries
+        .iter()
+        .enumerate()
+        .skip(start)
+        .take(area.height as usize)
+    {
+        let row = Line::from(format!(
+            "{}{}",
+            if i == selected { "› " } else { "  " },
+            clean(&entry.label)
+        ));
+        let row = if i != selected {
+            row
+        } else if focus {
+            row.reversed()
+        } else {
+            row.bold()
+        };
+        frame.render_widget(
+            row,
+            Rect::new(area.x, area.y + (i - start) as u16, area.width - 1, 1),
+        )
+    }
+}

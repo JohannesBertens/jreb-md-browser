@@ -1,0 +1,16 @@
+[package]
+name = "reader-tui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+reader-core = {path="../reader-core"}
+ratatui="0.29"
+open="5"
+crossterm="0.28"
+unicode-width="0.2"
+unicode-segmentation="1"
+
+[target.'cfg(unix)'.dependencies]
+signal-hook="0.3"

@@ -1,0 +1,109 @@
+import { test } from 'node:test'
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { request } from 'node:http'
+import assert from 'node:assert/strict'
+import { start } from './launcher.js'
+import { chromium } from 'playwright'
+
+test('wire compatibility and shared navigation fixture', async (t) => {
+  const expected = JSON.parse(await readFile('fixtures/expected.json', 'utf8'))
+  const { server, url } = await start(resolve('fixtures'))
+  t.after(() => server.close())
+  const json = async (path) => (await fetch(url + path)).json()
+  assert.deepEqual((await json('~/index')).files, expected.files)
+  assert.equal(typeof (await json('~/page/notes/Guide.md')), 'string')
+  assert.equal((await fetch(url + 'missing.md')).status, 200)
+  assert.equal((await fetch(url + '~/page/missing.md')).status, 404)
+  assert.equal((await fetch(url, { method: 'POST' })).status, 403)
+  await new Promise((ok, fail) =>
+    request(url, { headers: { Host: 'invalid.example' } }, (res) => {
+      res.resume()
+      if (res.statusCode === 403) ok()
+      else fail(Error('Host header accepted'))
+    })
+      .on('error', fail)
+      .end(),
+  )
+  const hits = await json('~/search?q=' + encodeURIComponent(expected.query))
+  assert.equal(hits[0].file, expected.target)
+  const refs = await json('~/search?backlinks=' + expected.target)
+  assert.equal(refs.length, 1)
+  assert.equal(refs[0].file, expected.initial)
+  if (process.env.MD_TEST_ENGINE === 'rust') {
+    const index = await json('~/v2/index')
+    assert.equal(index.initial, expected.initial)
+    const doc = await json('~/v2/page/' + expected.target)
+    assert.equal(index.revision, doc.revision)
+    assert.deepEqual(
+      doc.outline.map((h) => h.id),
+      expected.headings,
+    )
+    assert.equal(
+      (await json('~/v2/files?q=guide')).results[0].file,
+      expected.target,
+    )
+  }
+  const b = await chromium.launch()
+  t.after(() => b.close())
+  const p = await b.newPage()
+  p.setDefaultTimeout(5000)
+  await p.goto(url)
+  await p.getByText('the second setup').click()
+  await p.locator('figure svg').waitFor()
+  assert.ok(p.url().endsWith(expected.target + '#setup-1'))
+  await p.goto(url + expected.target + '#missing')
+  await p.locator('article .missing').waitFor()
+})
+test('content cap, encoded paths and image response policy', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'wire-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  await writeFile(join(folder, 'Café #1.md'), 'match '.repeat(205))
+  await writeFile(
+    join(folder, 'test.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  )
+  const { server, url } = await start(folder)
+  t.after(() => server.close())
+  const image = await fetch(url + 'test%2Esvg')
+  assert.match(image.headers.get('content-security-policy'), /sandbox/)
+  assert.match(image.headers.get('content-type'), /image\/svg/)
+  const res = await fetch(url + '~/page/' + encodeURIComponent('Café #1.md'))
+  assert.equal(res.status, 200)
+  const hits = await (await fetch(url + '~/search?q=match')).json()
+  assert.equal(hits.length, 200)
+  if (process.env.MD_TEST_ENGINE === 'rust') {
+    const v2 = await (await fetch(url + '~/v2/search?q=match')).json()
+    assert.ok(v2.truncated)
+    assert.equal(v2.results.length, 200)
+  }
+})
+
+test(
+  'file search drops stale replies and preserves early keyboard input',
+  { skip: process.env.MD_TEST_ENGINE !== 'rust' },
+  async (t) => {
+    const { server, url } = await start(resolve('fixtures'))
+    t.after(() => server.close())
+    const b = await chromium.launch()
+    t.after(() => b.close())
+    const page = await b.newPage()
+    page.setDefaultTimeout(5000)
+    await page.goto(url)
+    await page.locator('article h1').waitFor()
+    const input = page.getByRole('searchbox')
+    await page.route('**/v2/files?*', async (route) => {
+      const response = await route.fetch()
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await route.fulfill({ response })
+    })
+    const first = page.waitForRequest('**/v2/files?q=readme')
+    await input.fill('readme')
+    await first
+    await input.fill('guide')
+    await input.press('Enter')
+    await page.waitForURL('**/notes/Guide.md')
+    await page.locator('article h1').waitFor()
+  },
+)

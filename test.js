@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { start } from './server.js'
+import { start } from './tests/launcher.js'
 
 test('read a folder in Chromium', async (t) => {
   const temp = await mkdtemp(join(tmpdir(), 'jreb-'))

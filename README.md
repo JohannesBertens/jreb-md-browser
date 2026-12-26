@@ -1,18 +1,58 @@
 # jreb-md-browser
 
-Browse a folder of Markdown files in your web browser. Open a project README, follow links into its documentation, or read a directory of personal notes.
+Browse project documentation or personal notes in your browser or terminal. Both native readers use the same Rust library to parse Markdown, follow links, search text and find backlinks. Everything runs locally.
 
 ## Getting started
 
-With Node.js 22 or newer, run this from the folder you want to read.
+Build the full reader from this checkout with current stable Rust and Node.js 22 or newer.
+
+```sh
+npm ci
+cargo build --release --locked -p md-explorer
+export PATH="$PWD/target/release:$PATH"
+```
+
+Change into any folder of Markdown files and run one of these commands.
+
+| Command | What opens |
+| --- | --- |
+| `md-explorer` or `md-explorer web` | Browser and a local URL |
+| `md-explorer web --no-open` | Local URL only |
+| `md-explorer tui` | Interactive terminal reader |
+
+The executable embeds the browser assets. Copy it to a directory on your PATH to use it without Node or the checkout. Press **Ctrl+C** to stop the server.
+
+For a **terminal-only** executable, Rust alone is enough. Run the following in the repository. This smaller build opens the terminal by default and has no HTTP server.
+
+```sh
+cargo build --release --locked -p md-explorer --no-default-features --target-dir target/tui-only
+target/tui-only/release/md-explorer
+```
+
+### Terminal controls
+
+| Keys | Action |
+| --- | --- |
+| Tab, arrows, Enter | Switch between the tree and document, move, select |
+| `/`, Ctrl+F | Find a file or search document text |
+| `[`, `]`, Enter | Select the previous or next link or disclosure and activate it |
+| `o`, `b`, Backspace | Show headings, show backlinks, go back |
+| `w` | Open the current section in the browser in the full build |
+| Escape, `r`, `?`, `q` | Close a prompt, refresh, show help, quit |
+
+On narrow terminals Tab switches between full-width panes. Images show their captions and paths. Mermaid blocks show diagram source. The terminal fetches no images. Set `NO_COLOR=1` for monochrome output. Browser handoff starts a loopback server that lasts until you quit.
+
+### GitHub and npm
+
+The GitHub shortcut still serves the Node browser while the native packages await publication. Use Node.js 22 or newer with npm 11.
 
 ```sh
 npx --yes github:JohannesBertens/jreb-md-browser
 ```
 
-The server prints a local URL and opens your default browser. Add `--no-open` to skip launching a browser. Press **Ctrl+C** in the terminal to stop the server.
+If npm reports a GitFetcher error, use the [GitHub archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/main) directly with `npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/main`. Add `--no-open` to skip launching a browser.
 
-After publication to the npm registry, the short command will be `npx jreb-md-browser`. For now, use the GitHub command above.
+After registry publication, `npx jreb-md-browser` and `npx jreb-md-browser tui` will invoke the native command through the package’s single bin, `md-explorer`.
 
 ## Reading files
 
@@ -53,7 +93,7 @@ Wiki links can name a document, a heading or an image. For example, a folder con
 
 The reader tries the current folder and then the root. A unique filename also works across folders. If a name is ambiguous, choose a path. Escape a literal hash in a filename with `\#`. Recursive note embeds are outside the current scope.
 
-A YAML mapping between `---` lines at the start of a file opens as **Properties**. The reader accepts up to 16,384 characters using a restricted YAML schema. Note, tip and warning callouts support nested Markdown. Append `-` for a collapsed callout or `+` for an expanded one.
+A YAML mapping between `---` lines at the start of a file opens as **Properties**. The reader accepts up to 16,384 UTF-16 code units using a restricted YAML schema. Note, tip and warning callouts support nested Markdown. Append `-` for a collapsed callout or `+` for an expanded one.
 
 > [!TIP]- Keyboard navigation
 > Press **Tab** to focus a folder, the page outline or a callout, then **Enter** to toggle it.
@@ -66,6 +106,23 @@ For a trusted network, add `--lan` to bind to 0.0.0.0 and print IPv4 URLs. Anyon
 
 ## Development
 
-Run `npm ci` and `npm start` in this repository. For browser tests, install Chromium with `npx playwright install chromium` and run `npm test`.
+After `npm ci`, run `npm start` for the Node baseline. Use the same portable Playwright tests with each server.
 
-See [Next steps](docs/Next%20steps.md) for the implementation checklist and examples.
+```sh
+cargo test --locked --workspace
+cargo build --locked -p md-explorer
+npx playwright install chromium
+npm test
+npm run test:native
+```
+
+On Linux, install `pexpect` and `pyte` in a Python virtual environment. With both release builds above available, run the terminal and packaging checks.
+
+```sh
+python3 tests/terminal.py target/release/md-explorer
+python3 tests/terminal.py target/tui-only/release/md-explorer --only
+npm run stage
+MD_TEST_PTY=1 node tests/package.mjs
+```
+
+See [Architecture](docs/Architecture.md) for shared behavior, adapter responsibilities, benchmarks and release checks. [Next steps](docs/Next%20steps.md) records the original feature research and acceptance criteria.

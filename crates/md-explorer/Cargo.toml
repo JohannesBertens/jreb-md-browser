@@ -1,0 +1,15 @@
+[package]
+name = "md-explorer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+reader-core = {path="../reader-core"}
+reader-tui={path="../reader-tui"}
+reader-web={path="../reader-web",optional=true}
+open="5"
+
+[features]
+default=["web"]
+web=["dep:reader-web"]
