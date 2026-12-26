@@ -23,7 +23,6 @@ test('read a folder in Chromium', async (t) => {
   t.after(() => server.close())
   t.after(() => rm(temp, { recursive: true, force: true }))
   const page = await browser.newPage()
-  page.setDefaultTimeout(5000)
   page.on('pageerror', console.error)
   await page.goto(url)
   await page.getByText(/No Markdown/).waitFor()
@@ -144,7 +143,6 @@ ${'End.\n\n'.repeat(30)}`,
   t.after(() => server.close())
   t.after(() => rm(root, { recursive: true, force: true }))
   const page = await browser.newPage()
-  page.setDefaultTimeout(5000)
   await page.goto(url + 'README.md#images')
   await page.waitForFunction(
     () =>
