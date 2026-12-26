@@ -146,3 +146,21 @@ fn front_matter_limits() {
     assert!(!props(&format!("---\na: {}\n---", "😀".repeat(8192))));
     assert!(props(&format!("---\na: {}\n---", "😀".repeat(8100))));
 }
+
+#[test]
+fn repeated_headings_and_complete_search_excerpts() {
+    let dir = tempdir().unwrap();
+    let source = format!(
+        "# Setup\n# Setup-1\n{}\nSee report.final.md in the index.\n\nNext paragraph.",
+        "# Setup\n".repeat(5000)
+    );
+    fs::write(dir.path().join("README.md"), source).unwrap();
+    let ws = Workspace::open(dir.path()).unwrap();
+    let doc = ws.read("README.md").unwrap();
+    assert_eq!(doc.outline[2].id, "setup-2");
+    assert_eq!(doc.outline.last().unwrap().id, "setup-5001");
+    assert_eq!(
+        ws.search("report.final.md", None).unwrap().results[0].excerpt,
+        "See report.final.md in the index."
+    );
+}

@@ -1,11 +1,7 @@
 use crate::{Align, Heading, Kind, Node, Reference, slug};
 use html5gum::{Token, Tokenizer};
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, LinkType, Options, Parser, Tag};
-use std::{
-    collections::{HashMap, HashSet},
-    io,
-    ops::Range,
-};
+use std::{collections::HashMap, io, ops::Range};
 use yaml_rust2::{
     Yaml, YamlLoader,
     scanner::{Scanner, TokenType},
@@ -181,7 +177,7 @@ struct Builder {
     stack: Vec<Node>,
     html: Vec<(String, usize)>,
     hidden: Option<String>,
-    ids: HashSet<String>,
+    ids: HashMap<String, usize>,
     outline: Vec<Heading>,
     notes: HashMap<String, (usize, usize)>,
 }
@@ -203,11 +199,14 @@ impl Builder {
                 let text = n.text();
                 let base = slug(&text);
                 let mut id = base.clone();
-                let mut i = 0;
-                while !self.ids.insert(id.clone()) {
-                    i += 1;
-                    id = format!("{base}-{i}")
+                // Resume counting at the previous suffix, skipping explicit names like setup-1.
+                let mut suffix = self.ids.get(&base).copied().unwrap_or_default();
+                while self.ids.contains_key(&id) {
+                    suffix += 1;
+                    id = format!("{base}-{suffix}");
                 }
+                self.ids.insert(base, suffix);
+                self.ids.entry(id.clone()).or_default();
                 self.outline.push(Heading {
                     id: id.clone(),
                     level,
@@ -328,7 +327,7 @@ pub(crate) fn parse(source: &str) -> io::Result<(Node, Vec<Heading>)> {
         html: vec![],
         hidden: None,
         outline: vec![],
-        ids: HashSet::new(),
+        ids: HashMap::new(),
         notes: HashMap::new(),
     };
     let offset = if let Some((node, end)) = front(source) {

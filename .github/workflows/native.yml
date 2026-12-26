@@ -10,18 +10,18 @@ jobs:
         os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup default stable
       - name: Build without browser assets
         run: cargo build --locked --release -p md-explorer --no-default-features --target-dir target/tui-only
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: terminal-${{ matrix.os }}
           path: |
             target/tui-only/release/md-explorer
             target/tui-only/release/md-explorer.exe
           if-no-files-found: error
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -49,7 +49,7 @@ jobs:
           python tests/terminal.py target/tui-only/release/md-explorer --only
           python tests/terminal.py target/release/md-explorer
           MD_TEST_PTY=1 node tests/package.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: md-explorer-${{ matrix.os }}
           path: |

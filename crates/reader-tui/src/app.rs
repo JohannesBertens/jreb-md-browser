@@ -20,6 +20,7 @@ struct Position {
     file: String,
     fragment: String,
     source: usize,
+    hit: Option<usize>,
     focus: Option<usize>,
     toggles: HashSet<usize>,
     revision: u64,
@@ -65,24 +66,30 @@ impl Mode {
         }
     }
 }
-fn reveal(n: &Node, id: &str, changes: &mut HashSet<usize>) -> bool {
-    if matches!(&n.kind,Kind::Heading(_,name)|Kind::Anchor(name) if name==id) {
-        return true;
-    }
-    if n.children.iter().any(|c| reveal(c, id, changes)) {
-        if let Kind::Callout {
-            open: Some(open), ..
-        } = n.kind
-        {
-            if open {
-                changes.remove(&n.span.start);
-            } else {
-                changes.insert(n.span.start);
-            }
+// A section jump and a search hit both need their collapsed ancestors open.
+fn reveal(n: &Node, pos: &mut Position) -> bool {
+    if let Some(offset) = pos.hit {
+        if !n.span.contains(&offset) {
+            return false;
         }
+    } else if matches!(&n.kind, Kind::Heading(_,name) | Kind::Anchor(name) if name==&pos.fragment) {
         return true;
     }
-    false
+    let child_found = n.children.iter().any(|child| reveal(child, pos));
+    if !child_found && pos.hit.is_none() {
+        return false;
+    }
+    if matches!(
+        n.kind,
+        Kind::Properties(_)
+            | Kind::Callout {
+                open: Some(false),
+                ..
+            }
+    ) {
+        pos.toggles.insert(n.span.start);
+    }
+    true
 }
 
 pub struct App {
@@ -234,6 +241,7 @@ impl App {
                         continue;
                     }
                     if pos.revision != 0 && pos.revision != doc.revision {
+                        pos.hit = None;
                         pos.source = 0;
                         pos.focus = None;
                         pos.toggles.clear();
@@ -250,8 +258,11 @@ impl App {
                         .iter()
                         .position(|e| e.go.file == pos.file)
                         .unwrap_or_default();
-                    if !pos.fragment.is_empty() {
-                        reveal(&doc.root, &pos.fragment, &mut pos.toggles);
+                    if pos.hit.is_some() || !pos.fragment.is_empty() {
+                        reveal(&doc.root, &mut pos);
+                        if let Some(offset) = pos.hit.take() {
+                            pos.source = offset
+                        }
                     }
                     self.position = pos;
                     self.doc = Some(doc);
@@ -276,7 +287,7 @@ impl App {
                             folder: false,
                             go: Position {
                                 file: hit.file,
-                                source: hit.start,
+                                hit: Some(hit.start),
                                 revision: hit.revision,
                                 ..Default::default()
                             },

@@ -107,20 +107,18 @@ impl Projection {
         };
         (text.start + shift, source)
     }
-    fn excerpt(&self, offset: usize) -> String {
-        let start = self.text.ceil_char_boundary(offset.saturating_sub(95));
+    fn excerpt(&self, matched: Range<usize>) -> String {
+        let start = self
+            .text
+            .ceil_char_boundary(matched.start.saturating_sub(95));
         let end = self
             .text
-            .floor_char_boundary((offset + 140).min(self.text.len()));
-        let before = self.text[start..offset]
-            .rsplit(['\n', '.', '?', '!'])
-            .next()
-            .unwrap_or("");
-        let after = self.text[offset..end]
-            .split_inclusive(['\n', '.', '?', '!'])
-            .next()
-            .unwrap_or("");
-        format!("{before}{after}").trim().to_string()
+            .floor_char_boundary((matched.end + 140).min(self.text.len()));
+        let before = &self.text[start..matched.start];
+        let after = &self.text[matched.end..end];
+        let start = before.rfind('\n').map_or(start, |i| start + i + 1);
+        let end = after.find('\n').map_or(end, |i| matched.end + i);
+        self.text[start..end].trim().to_owned()
     }
 }
 #[derive(Default)]
@@ -202,7 +200,7 @@ impl Workspace {
                 if file != target
                     && let Some((offset, r)) = p.links.get(target)
                 {
-                    out.results.push(hit(*offset, r.start, r.end))
+                    out.results.push(hit(*offset..*offset, r.start, r.end))
                 }
             } else {
                 for (at, _) in p.folded.match_indices(&q) {
@@ -211,8 +209,8 @@ impl Workspace {
                         return Ok(out);
                     }
                     let (offset, start) = p.position(at, false);
-                    let (_, end) = p.position(at + q.len() - 1, true);
-                    out.results.push(hit(offset, start, end))
+                    let (stop, end) = p.position(at + q.len() - 1, true);
+                    out.results.push(hit(offset..stop, start, end))
                 }
             }
         }
