@@ -59,6 +59,8 @@ class Session:
 
 s = Session(fixtures)
 s.wait("Field guide")
+assert "# Field guide" not in "\n".join(s.screen.display)
+s.wait("═")
 s.key("]", "Enter → notes/Guide.md#setup-1")
 s.key("\r", "Second target")
 s.key("b", "Backlinks")
@@ -86,16 +88,27 @@ if "--launcher" in sys.argv:
     print("Packed terminal streams passed")
     sys.exit(0)
 with tempfile.TemporaryDirectory() as d:
+    Path(d, "README.md").write_text(
+        "# Example\n\n```mermaid\nflowchart LR\nA[Start] --> B[Finish]\n```"
+    )
+    s = Session(d, 72, 19)
+    s.wait("Finish")
+    s.wait("▸")
+    assert "flowchart LR" not in "\n".join(s.screen.display)
+    s.key("m", "flowchart LR")
+    s.key("m", "▸")
+    s.close()
+with tempfile.TemporaryDirectory() as d:
     danger = "\x1b]52;c;SGVsbG8=\x07"
     Path(d, "README.md").write_text(
         "# Clean\n\n" + danger + "\n\n```\n" + danger + "\n```"
     )
     s = Session(d, 50, 16)
-    s.wait("# Clean")
+    s.wait("Clean")
     assert danger not in s.output
     Path(d, "Next.md").write_text("# Replacement")
     Path(d, "README.md").unlink()
-    s.key("r", "# Replacement")
+    s.key("r", "Replacement")
     Path(d, "README.md").write_text("# Clean")
     os.kill(s.p.pid, signal.SIGTSTP)
     s.p.expect_exact("\033[?1049l")
@@ -109,7 +122,7 @@ with tempfile.TemporaryDirectory() as d:
     for i in range(600):
         Path(d, f"{i}.md").write_text("Text **across spans**. " * 300)
     s = Session(d)
-    s.wait("# Clean")
+    s.wait("Clean")
     s.key("\x06across", "Search contents")
     s.p.send("\033")
     s.close()

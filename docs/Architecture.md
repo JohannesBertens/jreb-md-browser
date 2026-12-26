@@ -6,7 +6,7 @@ The [Rust workspace](https://github.com/JohannesBertens/jreb-md-browser/blob/mai
 
 ### Implementation notes
 
-- The parser uses pulldown-cmark events and byte offsets. The shared layer adds wiki resolution, callouts, front matter, bare URLs, safe HTML conversion and heading IDs. The browser uses DOMPurify, bundled Highlight.js and Mermaid. The terminal applies lightweight token styling and displays diagram source.
+- The parser uses pulldown-cmark events and byte offsets. The shared layer adds wiki resolution, callouts, front matter, bare URLs, safe HTML conversion and heading IDs. The browser uses DOMPurify, bundled Highlight.js and Mermaid. The terminal styles Markdown, renders Mermaid as a Unicode grid, and scales local images to colored cells.
 - The HTTP adapter runs Axum on an independent Tokio runtime. Blocking filesystem work runs on a bounded worker pool. The terminal uses Ratatui and Crossterm with one background reader and a replaceable pending job. Its standalone build excludes the HTTP dependencies.
 - A catalog snapshot carries membership and file stamps. Refresh computes a new revision on change. Index updates compare snapshots internally. Reads reject Markdown above 32 MiB and nesting beyond 128 levels. The syntax cache retains up to 32 files of at most 256 KiB each. Index memory grows with searchable text.
 - The native browser uses `/~/v2/`. Run with `MD_EXPLORER_LEGACY=1` to exercise the original response shapes. Both clients use the same [fixture folder](../fixtures/README.md).
@@ -60,7 +60,7 @@ Arrows show data flow. Search is built on demand. Opening a document does not re
 | Finding files | Exact, prefix and path ranking, stable tie-breaking | Search field, keyboard focus, touch, matching rows | Search prompt, keybindings, selection and scrolling |
 | Content | Plain text extraction, match locations, excerpts, resolved backlink graph, invalidation | Fetch results and render safe text | Run work off the input loop, ignore stale results |
 | Navigation | Ordered outline, stable document and section targets, source ranges | Fragment URLs, DOM focus, browser Back, restore scroll after media loads | Section picker, back stack, restore logical location after resizing |
-| Media | Local asset lookup, alt text, requested width, diagram language and source | Responsive pictures, Mermaid SVG, offline browser assets | Caption and path, diagram source, optional explicit open in web mode |
+| Media | Local asset lookup, alt text, requested width, diagram language and source | Responsive pictures, Mermaid SVG, offline browser assets | Local previews, Unicode diagrams, source toggle, explicit browser handoff |
 | State | Catalog revision, cached documents and derived index | Session storage, expanded folders, scroll pixels, disclosure state | Active pane, cursor, scroll rows, terminal size, disclosure state |
 | Safety | Read-only access, allowed paths, bounded parsing, typed failures | Host validation, CSP, HTML sanitization, safe SVG serving, LAN opt-in | Neutralize terminal control sequences, restore screen and input mode on exit |
 
@@ -168,7 +168,9 @@ Use a native event loop. Keep rendering and input on the UI thread. Submit reads
 
 Show tree and article side by side when space allows. Switch panes on narrow terminals. Track the viewport’s source anchor separately from the focused link. Wrap by grapheme and terminal cell width, keep links selectable across styled lines, scroll wide code horizontally and stack table rows when columns cannot fit. Expand collapsed parents on a jump. Preserve position through resize even when no link is selected. Provide a color-independent display.
 
-Show image captions and paths and display Mermaid source in the first terminal release. Never fetch remote images automatically. The terminal-only preview omits browser handoff. Once the full build ships, an explicit action may ask the executable to launch web mode for the selected document and fragment. The executable controls the loopback server and its shutdown. Keep this action hidden when the web feature is absent.
+The terminal reader prepares media in its worker. [mermaid-text](https://github.com/leboiko/markdown-reader/tree/master/crates/mermaid-text) handles box drawing and routing. The terminal adapter adds compact sequences, schedules, C4 relationships, Kanban boards, radar plots and multi-series charts. The dependency is pinned to a revision with optional Gantt support so its unmaintained date dependency can be excluded. The reader uses `time` for calendar dates. Press `m` to see the original syntax. Unsupported diagrams and inputs above 32 KiB or 500 lines fall back to source.
+
+Local images pass through the same workspace access checks as browser assets. The worker decodes bounded thumbnails and disables external SVG dependencies. The terminal renders two pixels per cell with Unicode half blocks and shades in monochrome mode. It never fetches remote images. The full build offers `w` to open the current section on a loopback server. The terminal-only build needs no browser or listening port.
 
 Check for an interactive terminal before raw mode. Filter control characters and escape sequences in every untrusted display string before layout, including filenames, code, excerpts, prompts and errors. Only the renderer emits terminal commands. Open external HTTP or HTTPS links only on explicit request, without shell interpolation. Use a cleanup guard for normal exit, errors and panic unwinding. Handle interrupts, termination and supported suspend/resume events by restoring terminal state and redrawing on return.
 

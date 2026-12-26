@@ -97,6 +97,8 @@ pub struct App {
     catalog: Arc<Catalog>,
     worker: Worker,
     doc: Option<Document>,
+    media: crate::media::Media,
+    source_mode: bool,
     position: Position,
     pending: Option<Position>,
     history: Vec<Position>,
@@ -124,6 +126,8 @@ impl App {
             catalog: ws.catalog(),
             worker: Worker::start(ws),
             doc: None,
+            media: Default::default(),
+            source_mode: false,
             position: Position::default(),
             pending: None,
             history: vec![],
@@ -206,8 +210,15 @@ impl App {
     }
     fn layout(&mut self, source: usize) {
         if let Some(doc) = &self.doc {
-            self.page = Page::render(doc, self.width, &self.position.toggles);
+            self.page = Page::render(
+                doc,
+                self.width,
+                &self.position.toggles,
+                &self.media,
+                self.source_mode,
+            );
             self.top = self.page.source_row(source);
+            self.left = 0;
         }
     }
     pub fn update(&mut self) -> bool {
@@ -231,11 +242,14 @@ impl App {
                     let mut pos = self.pending.take().unwrap_or_default();
                     let Some(doc) = doc else {
                         self.doc = None;
+                        self.media = Default::default();
                         self.position = Position::default();
                         self.page = Page::default();
                         self.status = "No Markdown files found. Press r to refresh.".into();
                         continue;
                     };
+                    let (doc, media) = *doc;
+                    self.media = media;
                     if doc.revision != self.catalog.revision {
                         self.load(pos, false);
                         continue;
@@ -520,6 +534,18 @@ impl App {
                 self.mode = Mode::Read;
                 self.left = 0;
             }
+            K::Char('m') if !self.media.diagrams.is_empty() => {
+                let anchor = self.current().source;
+                self.source_mode = !self.source_mode;
+                self.left = 0;
+                self.layout(anchor);
+                self.status = if self.source_mode {
+                    "Mermaid source · m to render"
+                } else {
+                    "Visual diagrams · m for source"
+                }
+                .into();
+            }
             K::Char('w') => {
                 if let Some(open) = handoff {
                     let id = self
@@ -563,7 +589,13 @@ impl App {
             K::Char('[') => self.move_link(false),
             K::Enter => self.activate(),
             K::Left => self.left = self.left.saturating_sub(5),
-            K::Right => self.left = self.left.saturating_add(5),
+            K::Right => {
+                self.left = self.left.saturating_add(5).min(self.page.pan_limit(
+                    self.top,
+                    self.height,
+                    self.width,
+                ))
+            }
             _ => {
                 self.position.focus = None;
                 let last = self.page.rows.len().saturating_sub(1);
@@ -615,6 +647,9 @@ impl App {
             )
         }
         if !overlay && (wide || self.mode == Mode::Read) {
+            self.left = self
+                .left
+                .min(self.page.pan_limit(self.top, self.height, self.width));
             for (i, row) in self
                 .page
                 .rows
@@ -665,7 +700,13 @@ impl App {
             format!(" {}", self.status)
         };
         frame.render_widget(Line::from(clean(&status)).dim(), Rect::new(0, h - 2, w, 1));
-        let keys = if overlay {
+        let keys = if !overlay && !self.media.diagrams.is_empty() {
+            if self.source_mode {
+                " m diagram   ←→ pan   ? help   q quit"
+            } else {
+                " m source   ←→ pan   ? help   q quit"
+            }
+        } else if overlay {
             " ↑↓ select   Enter open   Esc return"
         } else if w < 65 {
             " Tab panes  / find  ? help  q quit"
@@ -679,7 +720,7 @@ impl App {
                 " md-explorer",
                 " Tab         Files / reading",
                 " ↑ ↓         Move or scroll",
-                " ← →         Pan code",
+                " ← →         Pan diagrams and code",
                 " Enter       Follow or toggle",
                 " [ ]         Previous / next link",
                 " Backspace   Go back",
@@ -687,6 +728,7 @@ impl App {
                 " Ctrl+F      Search contents",
                 " o           Outline",
                 " b           Backlinks",
+                " m           Diagram / source",
                 " r           Refresh",
                 " Esc         Dismiss",
                 " q           Quit",

@@ -37,10 +37,14 @@ target/tui-only/release/md-explorer
 | `/`, Ctrl+F | Find a file or search document text |
 | `[`, `]`, Enter | Select the previous or next link or disclosure and activate it |
 | `o`, `b`, Backspace | Show headings, show backlinks, go back |
+| `m` | Switch between rendered Mermaid diagrams and their source |
+| ←, → | Pan a wide diagram or code block |
 | `w` | Open the current section in the browser in the full build |
 | Escape, `r`, `?`, `q` | Close a prompt, refresh, show help, quit |
 
-On narrow terminals Tab switches between full-width panes. Images show their captions and paths. Mermaid blocks show diagram source. The terminal fetches no images. Set `NO_COLOR=1` for monochrome output. Browser handoff starts a loopback server that lasts until you quit.
+On narrow terminals Tab switches between full-width panes. Headings, links, lists, tables and inline code use terminal styling. Mermaid diagrams use Unicode lines, arrows, and charts. Some details differ from the browser, including simplified C4 relationships and pie slices shown as proportional bars. If a diagram cannot render, its source stays readable. Try the [sample diagram](#example-diagram).
+
+The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG previews using colored half blocks. It shows a caption for remote or unsupported images. No remote images are fetched. Set `NO_COLOR=1` for monochrome shading. Browser handoff starts a loopback server that lasts until you quit.
 
 ### GitHub and npm
 

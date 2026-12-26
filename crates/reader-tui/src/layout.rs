@@ -1,3 +1,4 @@
+use crate::media::Media;
 use ratatui::{
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
@@ -60,12 +61,20 @@ pub struct Page {
     pub anchors: HashMap<String, usize>,
 }
 impl Page {
-    pub fn render(doc: &Document, width: usize, toggled: &HashSet<usize>) -> Self {
+    pub fn render(
+        doc: &Document,
+        width: usize,
+        toggled: &HashSet<usize>,
+        media: &Media,
+        source_mode: bool,
+    ) -> Self {
         let mut b = Builder {
             page: Page::default(),
             width: width.max(4),
             indent: 0,
             toggled,
+            media,
+            source_mode,
             active: None,
         };
         b.node(&doc.root, Style::default());
@@ -79,11 +88,32 @@ impl Page {
         }
         b.page
     }
-    pub fn source_row(&self, source: usize) -> usize {
+    pub fn pan_limit(&self, top: usize, height: usize, width: usize) -> u16 {
         self.rows
             .iter()
-            .rposition(|r| r.source <= source && !r.parts.is_empty())
+            .skip(top)
+            .take(height)
+            .filter(|row| row.code)
+            .map(|row| row.width.saturating_sub(width))
+            .max()
             .unwrap_or_default()
+            .min(u16::MAX as usize) as u16
+    }
+    pub fn source_row(&self, source: usize) -> usize {
+        if self.rows.is_empty() || source == 0 {
+            return 0;
+        }
+        let row = self
+            .rows
+            .iter()
+            .rposition(|r| r.source <= source && !r.parts.is_empty())
+            .unwrap_or_default();
+        let anchor = self.rows[row].source;
+        (0..row)
+            .rev()
+            .take_while(|&i| self.rows[i].source == anchor)
+            .last()
+            .unwrap_or(row)
     }
 }
 struct Builder<'a> {
@@ -91,6 +121,8 @@ struct Builder<'a> {
     width: usize,
     indent: usize,
     toggled: &'a HashSet<usize>,
+    media: &'a Media,
+    source_mode: bool,
     active: Option<usize>,
 }
 impl Builder<'_> {
@@ -244,22 +276,105 @@ impl Builder<'_> {
         self.words(&label, accent().underlined(), pos);
         self.active = None
     }
+    fn picture(&mut self, image: &image::RgbaImage, requested: Option<u32>, p: usize) {
+        let max_width = (self.width - self.indent).min(60) as u32;
+        let width = requested.map_or(max_width, |v| v.div_ceil(8).clamp(1, max_width));
+        let (w, h) = image.dimensions();
+        let scale = (width as f64 / w as f64).min(36. / h as f64);
+        let width = (w as f64 * scale).round().max(1.) as u32;
+        let height = (h as f64 * scale).round().max(1.) as u32;
+        let pixels =
+            image::imageops::resize(image, width, height, image::imageops::FilterType::Triangle);
+        let mono = std::env::var_os("NO_COLOR").is_some();
+        let color = |[r, g, b, a]: [u8; 4]| {
+            if a < 64 {
+                Color::Reset
+            } else {
+                Color::Rgb(r, g, b)
+            }
+        };
+        self.block(p);
+        for y in (0..height).step_by(2) {
+            for x in 0..width {
+                let top = pixels.get_pixel(x, y).0;
+                let bottom = pixels.get_pixel(x, (y + 1).min(height - 1)).0;
+                if mono {
+                    let [r, g, b, a] = top;
+                    let shade = if a < 64 {
+                        " "
+                    } else {
+                        ["█", "▓", "▒", "░", "·"][(r as usize + g as usize + b as usize) * 5 / 768]
+                    };
+                    self.push(shade, Style::default(), p)
+                } else {
+                    let (glyph, style) = match (color(top), color(bottom)) {
+                        (Color::Reset, Color::Reset) => (" ", Style::default()),
+                        (Color::Reset, b) => ("▄", Style::default().fg(b)),
+                        (a, b) => ("▀", Style::default().fg(a).bg(b)),
+                    };
+                    self.push(glyph, style, p);
+                }
+            }
+            self.row(p)
+        }
+    }
+    fn drawing(&mut self, text: &str, p: usize) {
+        self.block(p);
+        for line in text.trim_end().lines() {
+            let line = clean(line.trim_end());
+            let mut start = 0;
+            let mut ink = false;
+            for (i, c) in line.char_indices() {
+                let stroke = matches!(
+                    c,
+                    '─'..='▿' | '◂' | '←' | '→' | '↑' | '↓' | '•' | '◆' | '●' | '◀'
+                );
+                if ink != stroke {
+                    self.push(
+                        &line[start..i],
+                        if ink { accent() } else { Style::default() },
+                        p,
+                    );
+                    start = i;
+                    ink = stroke;
+                }
+            }
+            self.push(
+                &line[start..],
+                if ink { accent() } else { Style::default() },
+                p,
+            );
+            self.page.rows.last_mut().unwrap().code = true;
+            self.row(p)
+        }
+    }
     fn table(&mut self, n: &Node, align: &[Align]) {
         self.block(n.span.start);
-        let labels: Vec<_> = n
+        let rows: Vec<_> = n
             .children
+            .iter()
+            .filter(|r| matches!(r.kind, Head | Row))
+            .collect();
+        let labels: Vec<_> = rows
             .first()
             .map(|r| r.children.iter().map(Node::text).collect())
             .unwrap_or_default();
         let mut widths = vec![0; labels.len()];
-        for row in &n.children {
+        for row in &rows {
             for (w, cell) in widths.iter_mut().zip(&row.children) {
                 *w = (*w).max(cell.text().width())
             }
         }
-        let stacked = widths.iter().sum::<usize>() + 3 * widths.len() + self.indent > self.width;
-        for row in &n.children {
-            let head = matches!(row.kind, Head);
+        let has_block = |row: &Node| {
+            row.children
+                .iter()
+                .any(|c| c.children.iter().any(|n| matches!(n.kind, Fence(_))))
+        };
+        let complex = rows.iter().any(|row| has_block(row));
+        let stacked =
+            complex || widths.iter().sum::<usize>() + 3 * widths.len() + self.indent > self.width;
+        for (i, row) in rows.iter().enumerate() {
+            let head = matches!(row.kind, Head) || (complex && i == 0 && !has_block(row));
             if stacked && head {
                 continue;
             }
@@ -267,7 +382,7 @@ impl Builder<'_> {
             for (i, cell) in row.children.iter().enumerate() {
                 if stacked {
                     self.boundary(cell.span.start);
-                    if let Some(label) = labels.get(i) {
+                    if !complex && let Some(label) = labels.get(i) {
                         self.words(&format!("{label}: "), accent(), cell.span.start)
                     }
                 } else if i != 0 {
@@ -298,6 +413,18 @@ impl Builder<'_> {
                     self.push(&" ".repeat(pad - left), Style::default(), cell.span.end)
                 }
             }
+            if head && !stacked {
+                self.row(row.span.end);
+                self.push(
+                    &widths
+                        .iter()
+                        .map(|w| "─".repeat(*w))
+                        .collect::<Vec<_>>()
+                        .join("─┼─"),
+                    accent(),
+                    row.span.end,
+                );
+            }
             if stacked {
                 self.block(row.span.end)
             }
@@ -319,9 +446,29 @@ impl Builder<'_> {
             Heading(level, id) => {
                 self.block(p);
                 self.anchor(id);
-                self.push(&format!("{} ", "#".repeat(*level as usize)), accent(), p);
-                self.children(n, style.bold());
-                self.boundary(n.span.end)
+                let heading = match level {
+                    1 => accent().bold(),
+                    2 => style.bold(),
+                    3 => accent().bold(),
+                    4 => style.bold().italic(),
+                    5 => accent().italic(),
+                    _ => style.italic().underlined(),
+                };
+                self.children(n, heading);
+                self.boundary(n.span.end);
+                if *level <= 2 {
+                    let length = n.text().width().min(self.width - self.indent);
+                    self.push(
+                        &if *level == 1 {
+                            "═".repeat(length)
+                        } else {
+                            "─".repeat(length)
+                        },
+                        accent(),
+                        n.span.end,
+                    );
+                    self.row(n.span.end)
+                }
             }
             Paragraph | Term => {
                 if self.indent == 0 {
@@ -343,20 +490,36 @@ impl Builder<'_> {
                 self.block(p);
                 let old = self.indent;
                 self.indent = (old + 2).min(self.width / 2);
+                let first = self.page.rows.len().saturating_sub(1);
                 self.children(n, style.italic());
+                if matches!(n.kind, Quote) && self.indent == old + 2 {
+                    for row in &mut self.page.rows[first..] {
+                        if let Some((span, _)) = row.parts.first_mut() {
+                            *span = Span::styled(format!("{}│ ", " ".repeat(old)), accent());
+                        }
+                    }
+                }
                 self.indent = old;
                 self.boundary(n.span.end)
             }
             Bold => self.children(n, style.bold()),
             Italic => self.children(n, style.italic()),
             Strike => self.children(n, style.add_modifier(Modifier::CROSSED_OUT)),
-            Code(text) => self.words(&format!("`{text}`"), accent(), p),
+            Code(text) => self.words(
+                text,
+                if std::env::var_os("NO_COLOR").is_some() {
+                    style.reversed()
+                } else {
+                    style.fg(Color::Rgb(124, 205, 190))
+                },
+                p,
+            ),
             Rule => {
                 self.block(p);
                 self.push(&"─".repeat(self.width - self.indent), accent(), p);
                 self.boundary(n.span.end)
             }
-            Task(done) => self.push(if *done { "[x] " } else { "[ ] " }, accent(), p),
+            Task(done) => self.push(if *done { "☑ " } else { "☐ " }, accent(), p),
             List(start) => {
                 if self.indent == 0 {
                     self.block(p)
@@ -365,7 +528,13 @@ impl Builder<'_> {
                     self.boundary(item.span.start);
                     let marker =
                         start.map_or_else(|| "• ".into(), |x| format!("{}. ", x + i as u64));
-                    self.push(&marker, accent(), item.span.start);
+                    if !item
+                        .children
+                        .first()
+                        .is_some_and(|c| matches!(c.kind, Task(_)))
+                    {
+                        self.push(&marker, accent(), item.span.start);
+                    }
                     let old = self.indent;
                     self.indent = (old + marker.width()).min(self.width / 2);
                     for (j, c) in item.children.iter().enumerate() {
@@ -380,8 +549,20 @@ impl Builder<'_> {
                 self.boundary(n.span.end);
             }
             Fence(lang) => {
+                if self.media.examples.contains(&p) {
+                    return;
+                }
+                if !self.source_mode
+                    && let Some(drawing) = self.media.diagrams.get(&p)
+                {
+                    self.drawing(drawing, p);
+                    return;
+                }
                 self.block(p);
-                if !lang.is_empty() {
+                if lang.eq_ignore_ascii_case("mermaid") && !self.source_mode {
+                    self.words("Diagram unavailable · showing source", accent(), p);
+                    self.row(p)
+                } else if !lang.is_empty() && lang != "no-highlight" {
                     self.words(lang, accent().bold(), p);
                     self.row(p)
                 }
@@ -458,7 +639,15 @@ impl Builder<'_> {
                 if !r.image || matches!(r.dest, Destination::Choices(..)) {
                     self.action(Action::Go(r.dest.clone()))
                 }
-                if r.image {
+                if r.image
+                    && let Destination::Asset(file) = &r.dest
+                    && let Some(pixels) = self.media.pictures.get(file)
+                {
+                    self.picture(pixels, r.width, p);
+                    let alt = n.text();
+                    self.words(if alt.is_empty() { file } else { &alt }, style.italic(), p);
+                    self.boundary(n.span.end)
+                } else if r.image {
                     self.words(
                         &if n.text().is_empty() || n.text() == r.raw {
                             format!("[Image: {}]", r.raw)
@@ -496,7 +685,7 @@ mod tests {
             .read("README.md")
             .unwrap();
         for (width, expected) in [(14, "Action: Find"), (72, "o   │ Outline")] {
-            let page = Page::render(&doc, width, &HashSet::new());
+            let page = Page::render(&doc, width, &HashSet::new(), &Media::default(), false);
             let mut buf = Buffer::empty(Rect::new(0, 0, width as u16, page.rows.len() as u16));
             Paragraph::new(page.rows.iter().map(|r| r.line(None)).collect::<Vec<_>>())
                 .render(buf.area, &mut buf);
@@ -529,7 +718,7 @@ mod tests {
             bold,
             Node::new(Text(". Next".into()), 19..25),
         ];
-        let page = Page::render(&doc, 15, &HashSet::new());
+        let page = Page::render(&doc, 15, &HashSet::new(), &Media::default(), false);
         assert_eq!(page.rows[1].line(None).to_string().trim(), "md-explorer.");
     }
     #[test]
@@ -545,7 +734,7 @@ mod tests {
             .push(Node::new(Text("e\u{301}東京👩‍💻".repeat(4)), 0..10));
         link.children.push(bold);
         for width in [9, 40, 90] {
-            let page = Page::render(&doc, width, &HashSet::new());
+            let page = Page::render(&doc, width, &HashSet::new(), &Media::default(), false);
             let selected = page
                 .rows
                 .iter()

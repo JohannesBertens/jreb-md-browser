@@ -17,7 +17,7 @@ pub enum Job {
     Stop,
 }
 pub enum Answer {
-    Page(Option<Document>),
+    Page(Option<Box<(Document, crate::media::Media)>>),
     Matches(Results),
 }
 pub struct Reply {
@@ -63,7 +63,12 @@ impl Worker {
                         };
                         file.map(|file| ws.document(&cat, file))
                             .transpose()
-                            .map(Answer::Page)
+                            .map(|page| {
+                                Answer::Page(page.map(|doc| {
+                                    let media = crate::media::Media::load(&ws, &doc);
+                                    Box::new((doc, media))
+                                }))
+                            })
                     }),
                     Job::Search(term) => ws.search_until(&term, None, stale).map(Answer::Matches),
                     Job::Backlinks(path) => {

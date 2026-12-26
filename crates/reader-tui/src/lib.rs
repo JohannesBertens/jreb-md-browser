@@ -1,5 +1,7 @@
 mod app;
+mod diagram;
 mod layout;
+mod media;
 mod worker;
 
 use crossterm::{
