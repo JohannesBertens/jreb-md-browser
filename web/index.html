@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Markdown browser</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/~/syntax.css" />
+    <link rel="stylesheet" href="/~/style.css" />
+    <script defer src="/~/purify.js"></script>
+    <script type="module" src="/~/reader.js"></script>
+  </head>
+  <body>
+    <nav aria-label="Files" id="files">
+      <header>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M16 4v8l2-2 2 2V4"
+          />
+        </svg>
+        <strong></strong>
+      </header>
+      <div id="tree"></div>
+    </nav>
+    <main>
+      <header>
+        <button
+          aria-controls="files"
+          aria-label="Toggle files"
+          title="Toggle files"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <path d="M9 4v16" />
+          </svg>
+        </button>
+        <span></span>
+      </header>
+      <article>Opening folder…</article>
+    </main>
+  </body>
+</html>

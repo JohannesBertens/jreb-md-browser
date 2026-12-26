@@ -1,0 +1,36 @@
+{
+  "name": "jreb-md-browser",
+  "version": "0.1.0",
+  "description": "Read local Markdown files in your browser",
+  "type": "module",
+  "bin": {
+    "jreb-md-browser": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "server.js",
+    "web"
+  ],
+  "repository": "github:JohannesBertens/jreb-md-browser",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node cli.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/source-sans-3": "^6.0.0",
+    "@fontsource-variable/source-serif-4": "^6.0.0",
+    "dompurify": "^3.5.2",
+    "highlight.js": "^11.13.0",
+    "marked": "^18.4.4",
+    "marked-footnote": "^1.4.0",
+    "marked-gfm-heading-id": "^4.1.5",
+    "mermaid": "^13.0.0",
+    "open": "^11.0.4"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

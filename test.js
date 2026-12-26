@@ -1,0 +1,93 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { start } from './server.js'
+
+test('read a folder in Chromium', async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), 'jreb-'))
+  t.after(() => rm(temp, { recursive: true, force: true }))
+  const root = join(temp, 'notes')
+  await mkdir(join(root, 'sub'), { recursive: true })
+  await writeFile(join(temp, 'secret.md'), 'private')
+  await symlink(join(temp, 'secret.md'), join(root, 'link.md'))
+  await writeFile(join(root, '.hidden.md'), 'private')
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const { server, url } = await start(root)
+  t.after(() => server.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(5000)
+  page.on('pageerror', console.error)
+  await page.goto(url)
+  await page.getByText(/No Markdown/).waitFor()
+  for (const path of [
+    '~/page/link.md',
+    '~/page/.hidden.md',
+    '~/page/%2e%2e%2fsecret.md',
+    'secret.md.txt',
+  ]) {
+    assert.equal((await fetch(url + path)).status, 404)
+  }
+  await writeFile(
+    join(root, 'README.md'),
+    `# Notes
+
+[Next](sub/My%20note.md#read-me)
+
+- [x] Done
+An example[^1].
+
+[^1]: Read this footnote.
+
+\`\`\`js
+const data = 42
+\`\`\`
+
+|A|B|
+|-|-|
+|x|y|
+
+\`\`\`mermaid
+flowchart LR
+ A --> B
+\`\`\`
+
+\`\`\`mermaid
+broken
+\`\`\``,
+  )
+  await writeFile(
+    join(root, 'sub', 'My note.md'),
+    `## Read me
+
+![sample](../sample.svg)
+
+<script>alert(1)</script><img onerror="alert(1)">`,
+  )
+  await writeFile(
+    join(root, 'sample.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"/>',
+  )
+  await page.reload()
+  await page.locator('figure svg').waitFor()
+  await page.getByText(/Could not render/).waitFor()
+  assert.equal(await page.locator('td').count(), 2)
+  assert.ok(await page.locator('input').isChecked())
+  assert.ok(await page.locator('sup').count())
+  assert.ok(await page.locator('pre .hljs-keyword').count())
+  await page.getByText('Next').click()
+  await page.locator('h2#read-me').waitFor()
+  assert.ok(page.url().endsWith('My%20note.md#read-me'))
+  assert.equal(await page.locator('[aria-current]').innerText(), 'My note.md')
+  assert.equal(await page.locator('article script,[onerror]').count(), 0)
+  await page.waitForFunction(() => document.images[0]?.naturalWidth === 12)
+  await page.setViewportSize({ width: 375, height: 720 })
+  await page.locator('nav').waitFor({ state: 'hidden' })
+  await page.locator('button').click()
+  await page.locator('nav').waitFor()
+  await page.goBack()
+  await page.locator('h1').waitFor()
+})
