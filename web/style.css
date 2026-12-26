@@ -259,6 +259,7 @@ td {
   border: 1px solid var(--rule);
 }
 th {
+  overflow-wrap: normal;
   background: var(--linen);
 }
 ul,

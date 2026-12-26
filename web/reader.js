@@ -52,7 +52,16 @@ async function diagrams() {
   window.mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
-    theme: 'neutral',
+    theme: 'base',
+    themeVariables: {
+      fontFamily: 'Sans, sans-serif',
+      primaryColor: '#f4f1e9',
+      primaryTextColor: '#302a22',
+      primaryBorderColor: '#865312',
+      lineColor: '#706555',
+      secondaryColor: '#eddeb9',
+      tertiaryColor: '#fffefa',
+    },
     suppressErrorRendering: true,
   })
   for (const [i, block] of blocks.entries()) {
