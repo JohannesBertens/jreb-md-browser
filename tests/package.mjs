@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
-import { binary } from '../packaging/platform.js'
+import { binary, target } from '../packaging/platform.js'
 const cwd = await mkdtemp(join(tmpdir(), 'md-install-'))
 const options = {
   cwd,
@@ -16,7 +16,14 @@ const options = {
     npm_config_offline: 'true',
   },
 }
-const npm = (...args) => execFileSync('npm', args, options).trim()
+const npm = (...args) =>
+  process.env.npm_execpath
+    ? execFileSync(
+        process.execPath,
+        [process.env.npm_execpath, ...args],
+        options,
+      ).trim()
+    : execFileSync('npm', args, options).trim()
 try {
   const tarballs = ['native', 'launcher'].map((name) =>
     npm('pack', '--silent', resolve('dist', name)),
@@ -40,8 +47,9 @@ try {
     npm('exec', '--package=jreb-md-browser', '--', 'md-explorer', '--version'),
     expected,
   )
+  const launcher = join(cwd, 'node_modules/jreb-md-browser/cli.js')
   for (const args of [['tui'], ['tui', '--lan'], ['web', '--invalid']]) {
-    const result = spawnSync(bin, args, options)
+    const result = spawnSync(process.execPath, [launcher, ...args], options)
     assert.equal(result.status, 1)
     assert.match(
       result.stderr,
@@ -52,24 +60,30 @@ try {
     execFileSync('python3', ['tests/terminal.py', bin, '--launcher'], {
       stdio: 'inherit',
     })
-  const child = spawn(bin, ['--no-open'], options)
-  const timer = setTimeout(() => child.kill('SIGTERM'), 10000)
-  try {
-    const output = createInterface({ input: child.stdout })
-    const [url] = await once(output, 'line')
-    assert.deepEqual((await (await fetch(url + '~/v2/index')).json()).files, [
-      'README.md',
-    ])
-    const done = once(child, 'exit')
-    child.kill('SIGINT')
-    assert.deepEqual(await done, [null, 'SIGINT'])
-  } finally {
-    clearTimeout(timer)
-    child.kill()
+  if (process.platform !== 'win32') {
+    const child = spawn(bin, ['--no-open'], options)
+    const timer = setTimeout(() => child.kill('SIGTERM'), 10000)
+    try {
+      const output = createInterface({ input: child.stdout })
+      const [url] = await once(output, 'line')
+      assert.deepEqual((await (await fetch(url + '~/v2/index')).json()).files, [
+        'README.md',
+      ])
+      const done = once(child, 'exit')
+      child.kill('SIGINT')
+      assert.deepEqual(await done, [null, 'SIGINT'])
+    } finally {
+      clearTimeout(timer)
+      child.kill()
+    }
   }
-  console.log(
-    'Offline npm installation, working directory, arguments and interrupt passed',
-  )
+  await rm(join(cwd, 'node_modules/jreb-md-browser-' + target()), {
+    recursive: true,
+  })
+  const absent = spawnSync(process.execPath, [launcher, '--version'], options)
+  assert.equal(absent.status, 1)
+  assert.match(absent.stderr, /optional dependencies/)
+  console.log('Offline npm launcher checks passed')
 } finally {
   await rm(cwd, { recursive: true, force: true })
 }

@@ -32,8 +32,7 @@ jobs:
       - name: Pack native command and launcher
         run: npm pack ./dist/native ./dist/launcher
       - name: Check offline installation
-        if: runner.os != 'Windows'
-        run: node tests/package.mjs
+        run: npm run test:package
       - name: Browser and PTY journeys
         if: runner.os == 'Linux'
         env:

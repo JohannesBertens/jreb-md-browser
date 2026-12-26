@@ -2,7 +2,7 @@
 
 **Native implementation · distribution candidate**
 
-The [Rust workspace](../Cargo.toml) implements the two readers. The Node browser stays available for regression tests and GitHub installs until native packages can be released. See [Getting started](../README.md#getting-started) for build instructions.
+The [Rust workspace](https://github.com/JohannesBertens/jreb-md-browser/blob/main/Cargo.toml) implements the two readers. The Node browser stays available for regression tests and GitHub installs until native packages can be released. See [Getting started](../README.md#getting-started) for build instructions.
 
 ### Implementation notes
 
@@ -11,7 +11,7 @@ The [Rust workspace](../Cargo.toml) implements the two readers. The Node browser
 - A catalog snapshot carries membership and file stamps. Refresh computes a new revision on change. Index updates compare snapshots internally. Reads reject Markdown above 32 MiB and nesting beyond 128 levels. The syntax cache retains up to 32 files of at most 256 KiB each. Index memory grows with searchable text.
 - The native browser uses `/~/v2/`. Run with `MD_EXPLORER_LEGACY=1` to exercise the original response shapes. Both clients use the same [fixture folder](../fixtures/README.md).
 - On a local Linux x64 release build, 20 synthetic documents took 69 ms to open through the first page response and 3 ms for the first search. For 2,000 files the corresponding times were 99 ms and 66 ms. Repeat search took 16 ms and server RSS after indexing was 18 MiB for the larger set. These are single runs. Reproduce with `MD_TEST_ENGINE=rust MD_BINARY=target/release/md-explorer node tests/benchmark.mjs 2000` on Linux.
-- `npm run stage` creates a standalone platform package in `dist/native` and an exact-version npm launcher in `dist/launcher`. The [build matrix](../.github/workflows/native.yml) targets Linux x64 with glibc, macOS on Intel and Apple silicon, and Windows x64. Publication and clean registry installs are separate release steps. Publish platform tarballs first, then the staged launcher. Keep the root package for the GitHub fallback.
+- `npm run stage` creates a standalone platform package in `dist/native` and an exact-version npm launcher in `dist/launcher`. The [build matrix](https://github.com/JohannesBertens/jreb-md-browser/blob/main/.github/workflows/native.yml) targets Linux x64 with glibc, macOS on Intel and Apple silicon, and Windows x64. Publication and clean registry installs are separate release steps. Publish platform tarballs first, then the staged launcher. Keep the root package for the GitHub fallback.
 
 
 Keep the Paperback web interface and the existing launch workflow. Build a Rust terminal reader that works over SSH with no browser, Node installation or listening port. Both readers should agree on which files exist, what a link means, which heading it targets and what a search returns.
@@ -70,13 +70,13 @@ Arrows show data flow. Search is built on demand. Opening a document does not re
 
 | Current code | Destination |
 | --- | --- |
-| [cli.js](../cli.js) | Keep npm argument forwarding. Move mode selection, server lifecycle and opening the browser to the native command. |
-| [server.js](../server.js) | Move the directory walk and file checks into the shared workspace. Move routes, headers, host checks and static assets into the web adapter. |
-| [markdown.js](../markdown.js) | Move parsing, heading IDs, catalog lookup and wiki resolution into the library. HTML emission and highlighting belong to the web adapter. |
-| [search.js](../search.js) | Replace HTML extraction with a traversal of document nodes. Preserve lazy refresh, bounded work and escaped excerpts at the display boundary. |
-| [web/reader.js](../web/reader.js) | Move initial-file selection, filename ranking and outline generation to the library. Keep DOM events, Mermaid, focus, history and display state here. |
-| [web/index.html](../web/index.html) and [web/style.css](../web/style.css) | Retain the current browser layout and visual system. |
-| [test.js](../test.js) and [roadmap.test.js](../roadmap.test.js) | Keep Playwright coverage. Extract shared cases into fixture folders and expected data that both languages can read. |
+| [cli.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/cli.js) | Keep npm argument forwarding. Move mode selection, server lifecycle and opening the browser to the native command. |
+| [server.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/server.js) | Move the directory walk and file checks into the shared workspace. Move routes, headers, host checks and static assets into the web adapter. |
+| [markdown.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/markdown.js) | Move parsing, heading IDs, catalog lookup and wiki resolution into the library. HTML emission and highlighting belong to the web adapter. |
+| [search.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/search.js) | Replace HTML extraction with a traversal of document nodes. Preserve lazy refresh, bounded work and escaped excerpts at the display boundary. |
+| [web/reader.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/web/reader.js) | Move initial-file selection, filename ranking and outline generation to the library. Keep DOM events, Mermaid, focus, history and display state here. |
+| [web/index.html](https://github.com/JohannesBertens/jreb-md-browser/blob/main/web/index.html) and [web/style.css](https://github.com/JohannesBertens/jreb-md-browser/blob/main/web/style.css) | Retain the current browser layout and visual system. |
+| [test.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/test.js) and [roadmap.test.js](https://github.com/JohannesBertens/jreb-md-browser/blob/main/roadmap.test.js) | Keep Playwright coverage. Extract shared cases into fixture folders and expected data that both languages can read. |
 
 The original Node content index renders HTML and parses it again for text and links. That couples search results to presentation details such as the CSS class used for ambiguous choices. Removing this dependency is the most important part of the rewrite.
 

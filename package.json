@@ -21,7 +21,8 @@
     "start": "node cli.js",
     "test": "node --test",
     "stage": "node packaging/stage.mjs",
-    "test:native": "node tests/native.mjs"
+    "test:native": "node tests/native.mjs",
+    "test:package": "node tests/package.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^6.0.0",

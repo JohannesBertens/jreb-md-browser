@@ -69,6 +69,14 @@ impl Page {
             active: None,
         };
         b.node(&doc.root, Style::default());
+        // An action may start on a fresh line after wrapping its first word.
+        for (row_index, row) in b.page.rows.iter().enumerate().rev() {
+            for (_, id) in &row.parts {
+                if let Some(id) = id {
+                    b.page.actions[*id].0 = row_index
+                }
+            }
+        }
         b.page
     }
     pub fn source_row(&self, source: usize) -> usize {
@@ -169,8 +177,38 @@ impl Builder<'_> {
             let word = &text[start..end];
             let mut width = self.page.rows.last().map_or(0, |r| r.width);
             if width + word.width() > self.width && width > self.indent {
-                self.row(pos + start);
-                width = 0
+                // A period or comma may be a separate node after a styled word.
+                let carry = if matches!(
+                    ch,
+                    '.' | ',' | '!' | '?' | ';' | ':' | ')' | ']' | '。' | '，'
+                ) && let Some(row) = self.page.rows.last_mut()
+                    && let Some((span, _)) = row.parts.last()
+                    && !span.content.contains(char::is_whitespace)
+                    && span.width() + word.width() + self.indent <= self.width
+                    && row
+                        .parts
+                        .iter()
+                        .rev()
+                        .nth(1)
+                        .is_some_and(|(s, _)| s.content.ends_with(char::is_whitespace))
+                {
+                    row.width -= span.width();
+                    row.parts.pop()
+                } else {
+                    None
+                };
+                if let Some((span, action)) = carry {
+                    let source = pos.saturating_sub(span.content.len());
+                    self.row(source);
+                    let active = self.active;
+                    self.active = action;
+                    self.push(&span.content, span.style, source);
+                    self.active = active;
+                    width = self.page.rows.last().unwrap().width;
+                } else {
+                    self.row(pos + start);
+                    width = 0
+                }
             }
             if width == 0 && word.trim().is_empty() {
                 continue;
@@ -482,7 +520,15 @@ mod tests {
             .unwrap()
             .read("README.md")
             .unwrap();
-        doc.root = Node::new(Text("See md-explorer. Next".into()), 0..21);
+        doc.root = Node::new(Root, 0..24);
+        let mut bold = Node::new(Bold, 4..19);
+        bold.children
+            .push(Node::new(Text("md-explorer".into()), 6..17));
+        doc.root.children = vec![
+            Node::new(Text("See ".into()), 0..4),
+            bold,
+            Node::new(Text(". Next".into()), 19..25),
+        ];
         let page = Page::render(&doc, 15, &HashSet::new());
         assert_eq!(page.rows[1].line(None).to_string().trim(), "md-explorer.");
     }
