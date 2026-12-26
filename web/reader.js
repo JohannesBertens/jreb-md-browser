@@ -81,6 +81,38 @@ async function diagrams() {
   }
 }
 
+// Keep fragment targets such as "links" and "images" without shadowing DOM APIs.
+const form = document.createElement('form')
+const reserved = new Set(['files', 'tree'])
+DOMPurify.addHook('uponSanitizeAttribute', (_, attr) => {
+  if (attr.attrName !== 'id' && attr.attrName !== 'name') return
+  const key = attr.attrValue
+  if (key in document || key in form || reserved.has(key)) {
+    attr.attrValue = 'user-content-' + key
+  }
+})
+
+function scrollToFragment() {
+  if (!location.hash) return
+  let key
+  try {
+    key = decodeURIComponent(location.hash.slice(1))
+  } catch {
+    return
+  }
+  for (const target of [key, 'user-content-' + key]) {
+    const selector = CSS.escape(target)
+    const element =
+      article.querySelector('#' + selector) ||
+      article.querySelector('a[name="' + selector + '"]')
+    if (element) {
+      element.scrollIntoView()
+      return
+    }
+  }
+}
+window.addEventListener('hashchange', scrollToFragment)
+
 async function read() {
   const { folder, files } = await (await fetch('/~/index')).json()
   document.querySelector('strong').textContent = folder || '/'
@@ -120,10 +152,7 @@ async function read() {
   if (!article.textContent.trim() && !article.childElementCount)
     article.textContent = 'This file is empty.'
   await diagrams()
-  if (location.hash)
-    document
-      .getElementById(decodeURIComponent(location.hash.slice(1)))
-      ?.scrollIntoView()
+  scrollToFragment()
 }
 read().catch((error) => {
   console.error(error)

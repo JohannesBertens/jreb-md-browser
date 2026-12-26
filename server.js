@@ -52,8 +52,37 @@ const images = {
 const markdown = /\.(md|markdown|mdown)$/i
 const allowed = (name) =>
   name && !name.startsWith('.') && name !== 'node_modules'
-const parser = new Marked(footnote(), gfmHeadingId(), {
+// GitHub examples also use two-space continuation lines. Normalize only
+// definition tokens, keeping fenced examples and the lexer offset intact.
+const notes = footnote()
+const definition = notes.extensions.find((ext) => ext.name === 'footnote')
+const tokenize = definition.tokenizer
+definition.tokenizer = function (source, tokens) {
+  const block = /^\[\^[^\]\n]+\]:[^\n]*(?:\n {2,}[^\n]*)+/.exec(source)?.[0]
+  if (!block || !/\n {2,3}\S/.test(block))
+    return tokenize.call(this, source, tokens)
+  const normalized = block.replace(/\n {2,3}(?=\S)/g, '\n    ')
+  const token = tokenize.call(
+    this,
+    normalized + source.slice(block.length),
+    tokens,
+  )
+  if (token)
+    token.raw = source.slice(
+      0,
+      token.raw.length - (normalized.length - block.length),
+    )
+  return token
+}
+const parser = new Marked(notes, gfmHeadingId(), {
   renderer: {
+    html({ text }) {
+      // HTML ignores the closing slash on anchors, swallowing subsequent blocks.
+      return text.replace(
+        /^<a(\s+(?:name|id)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+?)\s*)\/>/i,
+        '<a$1></a>',
+      )
+    },
     code({ text, lang }) {
       const language = lang?.split(/\s/)[0]
       if (!language || !hljs.getLanguage(language)) return false

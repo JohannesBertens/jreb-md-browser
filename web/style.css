@@ -175,12 +175,12 @@ article {
 article > :first-child {
   margin-top: 0;
 }
-article a {
+article a[href] {
   color: var(--accent);
   text-underline-offset: 0.16em;
   text-decoration-thickness: 1px;
 }
-article a:hover {
+article a[href]:hover {
   text-decoration-thickness: 2px;
 }
 h1,
@@ -201,6 +201,13 @@ h1 {
 }
 h2 {
   font-size: 1.65em;
+}
+h5 {
+  font-size: 0.96em;
+}
+h6 {
+  font-size: 0.9em;
+  color: var(--muted);
 }
 p,
 pre,
@@ -241,6 +248,14 @@ pre {
   overflow: auto;
   padding: 1rem 1.25rem;
 }
+pre:has(> code.language-no-highlight),
+pre:has(> code:not([class])):not(:has(span)) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre .hljs-built_in {
+  color: #974209;
+}
 pre code {
   font: inherit;
   padding: 0;
@@ -265,6 +280,30 @@ th {
 ul,
 ol {
   padding-left: 1.5em;
+}
+li > p {
+  margin: 0.5em 0;
+}
+li > p:first-child {
+  margin: 0;
+}
+li > :is(ul, ol) {
+  margin: 0;
+}
+li + li {
+  margin-top: 0.18em;
+}
+ul:has(+ ul) {
+  margin-bottom: 0;
+}
+ul + ul {
+  margin-top: 0.18em;
+}
+dt {
+  font-weight: 650;
+}
+dd {
+  margin: 0 0 0.65em 1.5em;
 }
 li:has(> input[type='checkbox']) {
   list-style: none;
