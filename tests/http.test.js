@@ -58,7 +58,6 @@ test('wire compatibility and shared navigation fixture', async (t) => {
 })
 test('content cap, encoded paths and image response policy', async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'wire-'))
-  t.after(() => rm(folder, { recursive: true, force: true }))
   await writeFile(join(folder, 'Café #1.md'), 'match '.repeat(205))
   await writeFile(
     join(folder, 'test.svg'),
@@ -66,6 +65,7 @@ test('content cap, encoded paths and image response policy', async (t) => {
   )
   const { server, url } = await start(folder)
   t.after(() => server.close())
+  t.after(() => rm(folder, { recursive: true, force: true }))
   const image = await fetch(url + 'test%2Esvg')
   assert.match(image.headers.get('content-security-policy'), /sandbox/)
   assert.match(image.headers.get('content-type'), /image\/svg/)

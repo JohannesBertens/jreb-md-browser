@@ -16,7 +16,6 @@ import { start } from './tests/launcher.js'
 
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'reader-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
   const save = (file, source) => writeFile(join(root, file), source)
   for (const dir of ['api', 'web', 'notes']) await mkdir(join(root, dir))
   await save('api/deploy.md', '# API release\n\nCheck [[notes/Plan]].')
@@ -72,6 +71,7 @@ ${'More paragraphs.\n\n'.repeat(35)}`,
   )
   const { server, url } = await start(root)
   t.after(() => server.close())
+  t.after(() => rm(root, { recursive: true, force: true }))
   return { root, url, save }
 }
 test('content cache refreshes modified, renamed and deleted notes', async (t) => {

@@ -8,16 +8,20 @@ import { start } from './tests/launcher.js'
 
 test('read a folder in Chromium', async (t) => {
   const temp = await mkdtemp(join(tmpdir(), 'jreb-'))
-  t.after(() => rm(temp, { recursive: true, force: true }))
   const root = join(temp, 'notes')
   await mkdir(join(root, 'sub'), { recursive: true })
   await writeFile(join(temp, 'secret.md'), 'private')
-  await symlink(join(temp, 'secret.md'), join(root, 'link.md'))
+  if (process.platform !== 'win32')
+    await symlink(join(temp, 'secret.md'), join(root, 'link.md'))
+  await mkdir(join(temp, 'outside'))
+  await writeFile(join(temp, 'outside', 'secret.md'), 'private')
+  await symlink(join(temp, 'outside'), join(root, 'link'), 'junction')
   await writeFile(join(root, '.hidden.md'), 'private')
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const { server, url } = await start(root)
   t.after(() => server.close())
+  t.after(() => rm(temp, { recursive: true, force: true }))
   const page = await browser.newPage()
   page.setDefaultTimeout(5000)
   page.on('pageerror', console.error)
@@ -25,6 +29,7 @@ test('read a folder in Chromium', async (t) => {
   await page.getByText(/No Markdown/).waitFor()
   for (const path of [
     '~/page/link.md',
+    '~/page/link/secret.md',
     '~/page/.hidden.md',
     '~/page/%2e%2e%2fsecret.md',
     'secret.md.txt',
@@ -98,7 +103,6 @@ broken
 
 test('named anchors, reserved fragments and footnote continuation lines', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'jreb-markup-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
   await writeFile(
     join(root, 'README.md'),
     `[Links](#links) [Images](#images) [Code](#code)
@@ -138,6 +142,7 @@ ${'End.\n\n'.repeat(30)}`,
   t.after(() => browser.close())
   const { server, url } = await start(root)
   t.after(() => server.close())
+  t.after(() => rm(root, { recursive: true, force: true }))
   const page = await browser.newPage()
   page.setDefaultTimeout(5000)
   await page.goto(url + 'README.md#images')
