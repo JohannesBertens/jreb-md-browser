@@ -6,9 +6,9 @@ publish.workspace = true
 
 [dependencies]
 reader-core = {path="../reader-core"}
-ratatui="0.29"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29"] }
 open="5"
-crossterm="0.28"
+crossterm = "0.29"
 unicode-width="0.2"
 unicode-segmentation="1"
 

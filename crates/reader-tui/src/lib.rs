@@ -53,15 +53,13 @@ pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<
                     drop(screen);
                     signal_hook::low_level::raise(SIGSTOP)?;
                     screen = Screen::enter()?;
-                    term.clear()?;
-                    dirty = true
                 }
-                SIGCONT => {
-                    term.clear()?;
-                    dirty = true
-                }
-                _ => (),
+                SIGCONT => (),
+                _ => continue,
             }
+            // Redraw without asking a remote terminal for its cursor position.
+            term.swap_buffers();
+            dirty = true;
         }
         dirty |= app.update();
         if dirty {

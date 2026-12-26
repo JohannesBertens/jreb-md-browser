@@ -103,6 +103,7 @@ with tempfile.TemporaryDirectory() as d:
     assert termios.tcgetattr(s.p.child_fd)[3] & termios.ICANON
     os.kill(s.p.pid, signal.SIGCONT)
     s.p.expect_exact("\033[?1049h")
+    s.p.expect_exact("Replacement")
     os.kill(s.p.pid, signal.SIGTERM)
     s.close(None)
     for i in range(600):
