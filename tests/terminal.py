@@ -240,7 +240,7 @@ with tempfile.TemporaryDirectory() as d:
     s = Session(d)
     s.wait("Clean")
     s.key("\x06across", "Search contents")
-    s.p.send("\033")
+    s.key("\033", "Tab panes")
     s.close()
 
 with tempfile.TemporaryDirectory() as d:
