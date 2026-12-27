@@ -104,7 +104,7 @@ fn thumbnail(ws: &Workspace, path: &str, native: bool, budget: usize) -> Option<
         // tiny-skia stores premultiplied RGBA. Terminals expect straight alpha.
         let (w, h) = (pixmap.width(), pixmap.height());
         let mut data = pixmap.take();
-        for px in data.chunks_exact_mut(4) {
+        for px in data.as_chunks_mut::<4>().0 {
             let alpha = u16::from(px[3]);
             if alpha != 0 && alpha != 255 {
                 for channel in &mut px[..3] {

@@ -37,7 +37,9 @@ with tempfile.TemporaryDirectory() as folder:
         for key in ["TMUX", "NO_COLOR", "LC_TERMINAL", "WEZTERM_EXECUTABLE"]:
             env.pop(key, None)
         with pexpect.spawn(binary, cwd=folder, env=env, dimensions=(12, 63),
-                           timeout=5, maxread=65536, searchwindowsize=1024) as p:
+                           timeout=5, maxread=65536, searchwindowsize=66000) as p:
+            # A terminal answers immediately. Do not spend the probe deadline in pexpect.
+            p.delaybeforesend = None
             p.expect_exact(b"\x1b[5n")
             unmeasured = reply.endswith(b"\x1b[0n")
             p.send(reply if unmeasured else reply + cells)
@@ -75,4 +77,4 @@ with tempfile.TemporaryDirectory() as folder:
                 assert delete in p.before
             p.close()
             assert p.exitstatus == 0
-            print(program, "passed")
+            print(program, "passed", flush=True)
