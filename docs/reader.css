@@ -1,0 +1,13 @@
+.wy-side-nav-search, .wy-nav-top { background: #146451; }
+.wy-nav-side { background: #172f32; }
+.wy-menu-vertical a { color: #d3e2df; }
+.wy-menu-vertical a:hover { background: #285056; }
+.wy-nav-content { max-width: 1080px; }
+.rst-content a { color: #0c6855; }
+.rst-content h1, .rst-content h2, .rst-content h3 { color: #17383a; }
+.rst-content h2 { margin-top: 2em; border-bottom: 1px solid #d5e0dc; padding-bottom: .35em; }
+.rst-content pre code { background: #172f32; color: #ecf8f2; padding: 1rem; }
+.rst-content code.literal { color: #91411e; }
+.rst-content .wy-table-responsive table td { white-space: normal; }
+.rst-content .wy-table-responsive table td:first-child { min-width: 10em; }
+.rst-content :target { scroll-margin-top: 4rem; }

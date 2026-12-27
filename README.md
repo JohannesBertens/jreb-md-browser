@@ -2,18 +2,36 @@
 
 Read a folder of Markdown in your terminal, in a browser, or in both at once. Search across files, follow wiki links, jump to headings and see which notes link back to the page you’re reading. The reader works on the files in place and keeps its index in memory.
 
-[Install](#getting-started) · [Run](#usage) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Development](#development)
+[Documentation](https://johannesbertens.github.io/jreb-md-browser/) · [Install](#getting-started) · [Run](#usage) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
 ## Getting started
 
 **The standalone download includes both readers.** You don’t need Rust, Cargo, Node.js or a running web service to use it.
 
-| Version | How to get it | What to expect |
-| --- | --- | --- |
-| [v0.3.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.3.0) | Published archives, Homebrew or the pinned GitHub launcher | Opens the browser by default. Run `md-explorer tui` for the terminal. |
-| v0.5.0 | [Download a preview](#preview-builds) or [build from source](#build-from-source) | Starts in the terminal, pairs with the browser using Ctrl+P and displays native terminal images. |
+### Quick install
 
-Check [GitHub Releases](https://github.com/JohannesBertens/jreb-md-browser/releases/latest) for the latest published build. Run `md-explorer --version` to see which version is on your PATH.
+On **macOS or Linux**, run the following in a terminal with `curl` and `tar`.
+
+```sh
+curl -fsSL https://johannesbertens.github.io/jreb-md-browser/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+md-explorer --version
+```
+
+On **Windows x64**, open PowerShell and run the following.
+
+```powershell
+Invoke-RestMethod https://johannesbertens.github.io/jreb-md-browser/install.ps1 | Invoke-Expression
+$env:Path = "$env:LOCALAPPDATA\Programs\md-explorer;$env:Path"
+md-explorer --version
+```
+
+Review the [shell installer](https://github.com/JohannesBertens/jreb-md-browser/blob/main/install.sh) or [PowerShell installer](https://github.com/JohannesBertens/jreb-md-browser/blob/main/install.ps1) before running downloaded code. Both download the latest [GitHub release](https://github.com/JohannesBertens/jreb-md-browser/releases/latest), check its SHA-256 digest and replace the executable in your user directory. They leave shell startup files and the permanent PATH unchanged.
+
+- **Make it permanent** by adding the export line to `~/.zshrc` or `~/.bashrc`. On Windows, add `%LOCALAPPDATA%\Programs\md-explorer` to your user Path in Environment Variables.
+- **Change the location** by setting `MD_EXPLORER_INSTALL_DIR` to an absolute directory before running the installer.
+- **Update** by closing the reader and rerunning the installer. To pin a release, download the script first and run `sh install.sh v0.5.0` or `.\install.ps1 -Tag v0.5.0`.
+- **Uninstall** by deleting the installed `md-explorer` or `md-explorer.exe`. Homebrew users can run `brew uninstall md-explorer`.
 
 ### Homebrew on macOS and Linux
 
@@ -39,42 +57,14 @@ If you download manually, choose the archive for your system and get `SHA256SUMS
 | Linux, x86-64 with glibc | `linux-x64-gnu.tar.gz` |
 | Windows, x64 | `win32-x64.zip` |
 
-**macOS and Linux** — This script downloads the latest matching archive, verifies its checksum and installs the executable in `~/.local/bin`. It replaces any existing copy there.
+On **macOS and Linux**, compare the output of `shasum -a 256` (macOS) or `sha256sum` (Linux) for the archive with its entry in `SHA256SUMS`. After a match, extract it, then run these commands from the extracted folder.
 
 ```sh
-(
-  set -eu
-  case "$(uname -s)-$(uname -m)" in
-    Darwin-arm64) platform=darwin-arm64 ;;
-    Darwin-x86_64) platform=darwin-x64 ;;
-    Linux-x86_64) platform=linux-x64-gnu ;;
-    *) echo "No matching archive. See Build from source." >&2; exit 1 ;;
-  esac
-  base=https://github.com/JohannesBertens/jreb-md-browser/releases/latest/download
-  work=$(mktemp -d)
-  cd "$work"
-  curl -fsSLO "$base/SHA256SUMS"
-  archive=$(awk -v suffix="-$platform.tar.gz" 'index($2, suffix) {print $2}' SHA256SUMS)
-  test -n "$archive"
-  curl -fsSLO "$base/$archive"
-  awk -v file="$archive" '$2 == file' SHA256SUMS > selected.sha256
-  if command -v sha256sum >/dev/null; then
-    sha256sum -c selected.sha256
-  else
-    shasum -a 256 -c selected.sha256
-  fi
-  tar -xzf "$archive" md-explorer
-  install -d "$HOME/.local/bin"
-  install -m 755 md-explorer "$HOME/.local/bin/md-explorer"
-  rm md-explorer "$archive" selected.sha256 SHA256SUMS
-  cd "$HOME"
-  rmdir "$work"
-)
+mkdir -p "$HOME/.local/bin"
+install -m 755 md-explorer "$HOME/.local/bin/md-explorer"
 export PATH="$HOME/.local/bin:$PATH"
 md-explorer --version
 ```
-
-If the command disappears in a new shell, add the `export PATH` line to `~/.zshrc` or `~/.bashrc`. To upgrade, repeat the download and verification.
 
 **Windows** — Save the ZIP and `SHA256SUMS` in the same folder. Open PowerShell there and run the following. The checksum must match before extraction.
 
@@ -98,18 +88,18 @@ For future PowerShell windows, add `%LOCALAPPDATA%\Programs\md-explorer` to your
 With Node.js 22 or newer and npm 11, run this from your notes folder. The GitHub launcher downloads the matching prebuilt package. Keep npm optional dependencies enabled.
 
 ```sh
-npx --yes github:JohannesBertens/jreb-md-browser#v0.3.0 tui
+npx --yes github:JohannesBertens/jreb-md-browser#v0.5.0 tui
 ```
 
-If Git fetching is unavailable, use the [source archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.3.0) directly.
+If Git fetching is unavailable, use the [source archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.5.0) directly.
 
 ```sh
-npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.3.0 tui
+npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.5.0 tui
 ```
 
 ### Preview builds
 
-To try v0.5.0 without a compiler, sign in to GitHub and open a successful [Actions run on main](https://github.com/JohannesBertens/jreb-md-browser/actions?query=branch%3Amain+is%3Asuccess). These temporary builds expire. For a stable installation use the release archives above.
+To try unreleased changes without a compiler, sign in to GitHub and open a successful [Actions run on main](https://github.com/JohannesBertens/jreb-md-browser/actions?query=branch%3Amain+is%3Asuccess). These temporary builds expire. For a stable installation use the release archives above.
 
 1. Under **Artifacts**, download the full build for your system. Choose `md-explorer-macos-15` for Apple silicon, `md-explorer-macos-15-intel` for Intel Macs, `md-explorer-ubuntu-24.04` for Linux x64 or `md-explorer-windows-2025` for Windows x64. The smaller `terminal-*` artifacts omit browser support.
 2. Unzip the artifact. Extract the **platform-specific** archive inside it, for example `tar -xzf jreb-md-browser-darwin-arm64-0.5.0.tgz` on Apple silicon.
@@ -229,7 +219,7 @@ The Ctrl+P session stays on this computer. To share the standalone web reader on
 
 ## Build from source
 
-Use this route for v0.5.0 on `main`. Install [Git](https://git-scm.com/downloads), [stable Rust with Cargo](https://rustup.rs/) and [Node.js](https://nodejs.org/) 22 or newer with npm. The build embeds the browser assets in the executable. Once installed, the reader runs without those tools.
+Use this route to build the latest changes on `main`. Install [Git](https://git-scm.com/downloads), [stable Rust with Cargo](https://rustup.rs/) and [Node.js](https://nodejs.org/) 22 or newer with npm. The build embeds the browser assets in the executable. Once installed, the reader runs without those tools.
 
 ```sh
 git clone https://github.com/JohannesBertens/jreb-md-browser.git
@@ -264,12 +254,14 @@ target/tui-only/release/md-explorer
 | Symptom | What to check |
 | --- | --- |
 | Command not found | Run `command -v md-explorer` on macOS or Linux, or `Get-Command md-explorer` in PowerShell. Check your PATH and reopen the terminal. |
-| The browser opens instead of the terminal | Check `md-explorer --version`. Use `md-explorer tui` on v0.3.0. The terminal reader needs interactive input and output. |
+| The browser opens instead of the terminal | Check `md-explorer --version`. Use `md-explorer tui` to force terminal mode. The terminal reader needs interactive input and output. |
 | Ctrl+P does nothing | Use the full v0.5.0 build. Try `w` if your terminal intercepts Ctrl+P. If the browser stays closed, open the URL in the status line. |
 | Images look like blocks | Check the [terminal graphics table](#terminal-images), unset `NO_COLOR` and restart the reader. Try the browser for full detail. |
 | A note is missing | Check the working directory, extension and [access rules](#local-access). Save the file as UTF-8 and refresh. |
 
 ## Development
+
+See [Contributing](CONTRIBUTING.md) for the project layout, coding agent guidance and pull request checklist.
 
 After building both variants, run the checks below from the repository root. Browser tests use the release executable unless you set `MD_BINARY`. Use `npm start` to rebuild and run the full reader during development.
 

@@ -1,0 +1,55 @@
+name: Documentation
+on:
+  push:
+    branches: [main]
+    paths: ['README.md', 'CONTRIBUTING.md', 'docs/**', 'install.*', 'mkdocs.yml', 'packaging/docs.sh', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/docs"
+          . "$RUNNER_TEMP/docs/bin/activate"
+          python -m pip install mkdocs==1.6.1
+          sh packaging/docs.sh
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  installer:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:MD_EXPLORER_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'test install'
+          .\install.ps1
+      - if: runner.os != 'Windows'
+        run: MD_EXPLORER_INSTALL_DIR="$RUNNER_TEMP/test install" sh install.sh

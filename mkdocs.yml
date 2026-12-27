@@ -1,0 +1,19 @@
+site_name: md-explorer
+site_description: Install and use the paired Markdown readers for your terminal and browser.
+site_url: https://johannesbertens.github.io/jreb-md-browser/
+repo_url: https://github.com/JohannesBertens/jreb-md-browser
+edit_uri: ''
+docs_dir: dist/manual
+site_dir: dist/site
+theme:
+  name: readthedocs
+  highlightjs: false
+  navigation_depth: 2
+  sticky_navigation: true
+nav:
+  - User guide: index.md
+  - Contributing: CONTRIBUTING.md
+  - Architecture: docs/Architecture.md
+  - Roadmap: docs/Next steps.md
+  - Releasing: docs/Releasing.md
+extra_css: [reader.css]
