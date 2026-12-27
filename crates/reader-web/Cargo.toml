@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+getrandom="0.4"
 reader-core = {path="../reader-core"}
 axum={version="0.8",default-features=false,features=["http1","tokio"]}
 tokio={version="1",features=["rt-multi-thread","fs","net","sync"]}

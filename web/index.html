@@ -94,6 +94,7 @@
         >
           Raw
         </button>
+        <button id="edit" hidden aria-haspopup="dialog">Edit</button>
       </header>
       <article>Opening folder…</article>
       <details id="backlinks" hidden>
@@ -101,6 +102,23 @@
         <div></div>
       </details>
     </main>
+    <template id="edit-template">
+      <dialog id="editor" aria-labelledby="edit-name">
+        <strong id="edit-name"></strong>
+        <div class="edit-tools">
+          <button id="preview" aria-pressed="false">Preview</button>
+          <button id="cancel-edit">Cancel</button>
+          <button id="save" aria-keyshortcuts="Control+s Meta+s">Save</button>
+        </div>
+        <textarea aria-label="Markdown source" spellcheck="false"></textarea>
+        <article inert hidden></article>
+        <small role="status"></small>
+        <div class="edit-tools">
+          <button hidden id="copy-draft">Copy draft</button>
+          <button hidden id="reload-disk">Reload disk</button>
+        </div>
+      </dialog>
+    </template>
     <dialog id="graph" aria-labelledby="graph-title">
       <div class="graph-head">
         <h2 id="graph-title">Link graph</h2>

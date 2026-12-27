@@ -1,5 +1,6 @@
 mod app;
 mod diagram;
+mod edit;
 mod graph;
 mod graphics;
 mod layout;
@@ -50,6 +51,7 @@ impl Drop for Screen {
         let _ = execute!(io::stdout(), event::PopKeyboardEnhancementFlags);
         let _ = execute!(
             io::stdout(),
+            event::DisableBracketedPaste,
             DisableMouseCapture,
             Show,
             LeaveAlternateScreen
@@ -68,6 +70,7 @@ pub fn run(ws: Arc<Workspace>, browser: Option<&mut dyn Browser>) -> io::Result<
     let mut screen = Screen::enter()?;
     let mut term = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     let mut app = app::App::new(ws, browser);
+    let mut paste = false;
     let mut dirty = true;
     loop {
         #[cfg(unix)]
@@ -79,6 +82,7 @@ pub fn run(ws: Arc<Workspace>, browser: Option<&mut dyn Browser>) -> io::Result<
                     drop(screen);
                     signal_hook::low_level::raise(SIGSTOP)?;
                     screen = Screen::enter()?;
+                    paste = false;
                 }
                 SIGCONT => (),
                 _ => continue,
@@ -89,13 +93,31 @@ pub fn run(ws: Arc<Workspace>, browser: Option<&mut dyn Browser>) -> io::Result<
         }
         dirty |= app.update();
         if dirty {
+            if paste != app.editor.is_some() {
+                paste = app.editor.is_some();
+                if paste {
+                    execute!(io::stdout(), event::EnableBracketedPaste)?;
+                } else {
+                    execute!(io::stdout(), event::DisableBracketedPaste)?;
+                }
+            }
             term.draw(|frame| app.draw(frame))?;
             app.graphics.flush()?;
             dirty = false
         }
         if event::poll(Duration::from_millis(32))? {
             match event::read()? {
-                Event::Key(key) if key.code == event::KeyCode::F(2) => {
+                Event::Paste(text) => {
+                    if let Some(editor) = &mut app.editor {
+                        editor.paste(&text);
+                        dirty = true;
+                    }
+                }
+                Event::Key(key) if app.editor.is_some() && key.kind != KeyEventKind::Release => {
+                    app.key(key);
+                    dirty = true;
+                }
+                Event::Key(key) if app.editor.is_none() && key.code == event::KeyCode::F(2) => {
                     dirty |= app.preview(key.kind != KeyEventKind::Release);
                 }
                 Event::Key(key) if key.kind != KeyEventKind::Release => {

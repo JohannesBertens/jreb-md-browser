@@ -6,15 +6,18 @@ use std::{
 };
 
 fn run() -> io::Result<()> {
+    let mut edit = false;
     let mut mode = None;
     let (mut lan, mut no_open) = (false, false);
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "web" | "tui" if mode.is_none() => mode = Some(arg),
             "--no-open" => no_open = true,
+            "--edit" => edit = true,
             "--lan" => lan = true,
             "-h" | "--help" => {
                 println!("md-explorer [tui]    Read here (default in interactive terminals)");
+                println!("--edit    Enable local Markdown editing (e in TUI, Edit in browser)");
                 if cfg!(feature = "web") {
                     println!(
                         "md-explorer tui --no-open    Print the Ctrl+P link without launching a browser"
@@ -54,7 +57,10 @@ fn run() -> io::Result<()> {
     if no_open && !cfg!(feature = "web") {
         return Err(io::Error::other("--no-open requires browser support"));
     }
-    let ws = Arc::new(Workspace::open(".")?);
+    if edit && lan {
+        return Err(io::Error::other("--edit cannot be combined with --lan"));
+    }
+    let ws = Arc::new(Workspace::open(".")?.with_editing(edit));
     if web {
         #[cfg(not(feature = "web"))]
         return Err(io::Error::other(

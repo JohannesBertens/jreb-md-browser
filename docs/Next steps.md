@@ -4,7 +4,7 @@ The five reading features below are available in both native modes of **md-explo
 
 ## What comes next
 
-See the [editing and optional Vim navigation proposal](Editing.md) for the read-only reader’s possible next steps.
+See [local editing and the optional Vim navigation proposal](Editing.md).
 
 These are proposed follow-up checks and improvements. The five sections below describe the shipped behavior they build on.
 

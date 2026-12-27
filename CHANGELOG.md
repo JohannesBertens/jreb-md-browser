@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Opt into a built-in terminal and browser Markdown editor with `--edit`. Preview changes, save explicitly and keep conflicting drafts open.
+
 ## [v0.6.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.6.0) — 2026-12-27
 
 - Graph nodes for `README.md` show the containing folder’s name, including the root folder. Use the scroll wheel to zoom in either reader.

@@ -1,3 +1,4 @@
+mod edit;
 mod render;
 use axum::{
     Router,
@@ -20,6 +21,7 @@ const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsa
 const HTML: &str = include_str!("../../../web/index.html");
 fn asset(path: &str) -> Option<(&'static str, &'static [u8])> {
     Some(match path {
+        "edit.js" => ("text/javascript", include_bytes!("../../../web/edit.js")),
         "graph.js" => ("text/javascript", include_bytes!("../../../web/graph.js")),
         "reader.js" => ("text/javascript", include_bytes!("../../../web/reader.js")),
         "style.css" => ("text/css", include_bytes!("../../../web/style.css")),
@@ -74,10 +76,17 @@ fn route(site: &Site, uri: &str) -> Option<Response> {
         }
         let v2 = api.starts_with("v2/");
         let route = api.strip_prefix("v2/").unwrap_or(api);
+        if v2 && route == "saves" && site.token.is_some() {
+            return Some(json_response(json!(ws.saves())));
+        }
         if route == "index" {
             let c = ws.refresh().ok()?;
             let mut result = json!({"folder":ws.folder,"files":c.files});
             if v2 {
+                if let Some(token) = &site.token {
+                    result["edit"] = json!(token);
+                    result["saves"] = json!(ws.saves());
+                }
                 result["sync"] = json!(site.pages.is_some());
                 result["initial"] = json!(c.initial);
                 result["revision"] = json!(c.revision)
@@ -94,6 +103,14 @@ fn route(site: &Site, uri: &str) -> Option<Response> {
                     return Some(res);
                 }
             };
+            let tag = if v2 && site.token.is_some() {
+                ws.draft(file)
+                    .ok()
+                    .filter(|draft| draft.text == doc.source.replace("\r\n", "\n"))
+                    .map(|d| d.tag)
+            } else {
+                None
+            };
             let hit = params.strip_prefix("hit=").and_then(|v| {
                 let mut parts = v.split('-');
                 let revision = parts.next()?.parse::<u64>().ok()?;
@@ -103,7 +120,11 @@ fn route(site: &Site, uri: &str) -> Option<Response> {
             });
             let html = render(&doc, hit);
             return Some(json_response(if v2 {
-                json!({"revision":doc.revision,"outline":doc.outline,"length":doc.root.span.end,"html":html,"source":doc.source.as_ref()})
+                let mut data = json!({"revision":doc.revision,"outline":doc.outline,"length":doc.root.span.end,"html":html,"source":doc.source.as_ref()});
+                if let Some(tag) = tag {
+                    data["tag"] = json!(tag);
+                }
+                data
             } else {
                 json!(html)
             }));
@@ -233,6 +254,7 @@ fn events(pages: &watch::Sender<Update>) -> Response {
 }
 
 struct Site {
+    token: Option<String>,
     pages: Option<watch::Sender<Update>>,
     ws: Arc<Workspace>,
     hosts: Vec<String>,
@@ -252,6 +274,8 @@ async fn respond(State(site): State<Arc<Site>>, req: Request) -> Response {
         });
     let mut reply = if !valid {
         error(StatusCode::FORBIDDEN)
+    } else if req.uri().path().starts_with("/~/v2/edit/") {
+        edit::respond(site, req).await
     } else if let Some(pages) = &site.pages
         && req.uri().path() == "/~/v2/navigation"
     {
@@ -365,6 +389,16 @@ impl Service {
         lan: bool,
         navigation: Option<&Navigation>,
     ) -> io::Result<Self> {
+        if lan && ws.editing() {
+            return Err(io::Error::other("Editing requires loopback"));
+        }
+        let token = if ws.editing() {
+            let mut bytes = [0u8; 16];
+            getrandom::fill(&mut bytes).map_err(|_| io::Error::other("No session randomness"))?;
+            Some(format!("{:032x}", u128::from_le_bytes(bytes)))
+        } else {
+            None
+        };
         let server = TcpListener::bind((if lan { "0.0.0.0" } else { "127.0.0.1" }, 0))?;
         server.set_nonblocking(true)?;
         let port = server.local_addr()?.port();
@@ -378,6 +412,7 @@ impl Service {
         }
         let urls = hosts.iter().map(|h| format!("http://{h}/")).collect();
         let site = Arc::new(Site {
+            token,
             ws,
             hosts,
             pages: navigation.filter(|_| !lan).map(|nav| nav.tx.clone()),

@@ -147,6 +147,10 @@ Open **Graph** in the browser header or press **g** in the terminal. The current
 
 The graph starts with up to 16 neighbors, ranked by connection count. Expanding branches or choosing **Whole folder** shows up to 32 other notes. Use the folder view and filter to find a hidden or unlinked file. Dense graphs hide secondary connections until you hover, focus or select a note. Only resolved Markdown and wiki links between readable notes count. Repeated links and heading fragments share one connection.
 
+### Edit an existing note
+
+In this branch build, run `md-explorer tui --edit` and press **e**, or run `md-explorer web --edit` and click **Edit**. Use **Ctrl+S** to save or **Esc** to cancel. Editing is local and opt-in. See [editing, conflicts and file limits](docs/Editing.md). The published v0.6.0 binaries remain read-only.
+
 ### View raw Markdown
 
 Hold **F2** while reading to see the original Markdown. Release to return to the rendered page. In terminals without key-release reporting, press **Esc** to return. The terminal preview supports up to 250,000 lines. In the browser, click **Raw** at the top right to keep the source visible and click it again to return. This view is read-only. The other reader keeps its own display mode.

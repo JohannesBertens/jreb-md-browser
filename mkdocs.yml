@@ -15,7 +15,7 @@ nav:
   - Changelog: CHANGELOG.md
   - Contributing: CONTRIBUTING.md
   - Architecture: docs/Architecture.md
-  - Editing proposal: docs/Editing.md
+  - Local editing: docs/Editing.md
   - Roadmap: docs/Next steps.md
   - Releasing: docs/Releasing.md
 extra_css: [reader.css]

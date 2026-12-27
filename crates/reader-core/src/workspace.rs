@@ -74,7 +74,12 @@ fn scan(dir: &Dir, prefix: &str, out: &mut Catalog) -> io::Result<()> {
     Ok(())
 }
 
+mod edit;
+pub use edit::*;
 pub struct Workspace {
+    editing: bool,
+    saves: AtomicU64,
+    writer: Mutex<()>,
     dir: Dir,
     pub folder: String,
     snapshot: Mutex<Arc<Catalog>>,
@@ -95,6 +100,9 @@ impl Workspace {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "/".into());
         let ws = Self {
+            editing: false,
+            saves: AtomicU64::new(0),
+            writer: Mutex::new(()),
             dir,
             folder,
             snapshot: Mutex::default(),
@@ -131,7 +139,7 @@ impl Workspace {
         }
         Ok(current.clone())
     }
-    fn open_file(&self, path: &str) -> io::Result<(File, Stamp)> {
+    fn parent<'a>(&self, path: &'a str) -> io::Result<(Dir, &'a str)> {
         let mut parts = path.split('/');
         let last = parts.next_back().ok_or_else(missing)?;
         if !valid(last) {
@@ -144,6 +152,10 @@ impl Workspace {
             }
             dir = dir.open_dir_nofollow(part)?;
         }
+        Ok((dir, last))
+    }
+    fn open_file(&self, path: &str) -> io::Result<(File, Stamp)> {
+        let (dir, last) = self.parent(path)?;
         let mut options = OpenOptions::new();
         options.read(true).follow(FollowSymlinks::No);
         #[cfg(unix)]

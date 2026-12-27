@@ -103,6 +103,9 @@ enum Target {
 }
 
 pub struct App<'a> {
+    ws: Arc<Workspace>,
+    saves: u64,
+    pub editor: Option<crate::edit::Editor>,
     targets: Vec<(Rect, Target)>,
     selection: Option<Selection>,
     folder: String,
@@ -138,6 +141,9 @@ pub struct App<'a> {
 impl<'a> App<'a> {
     pub fn new(ws: Arc<Workspace>, browser: Option<&'a mut dyn Browser>) -> Self {
         let mut a = Self {
+            ws: ws.clone(),
+            saves: ws.saves(),
+            editor: None,
             targets: Vec::new(),
             selection: None,
             folder: ws.folder.clone(),
@@ -280,7 +286,32 @@ impl<'a> App<'a> {
             self.left = 0;
         }
     }
+    fn refresh_note(&mut self) {
+        let mut p = self.current();
+        if self.ws.editing() {
+            p.revision = 0;
+            p.toggles.clear();
+            p.hit = None;
+            p.focus = None;
+        }
+        self.worker.submit(Job::Refresh(p.file.clone()));
+        self.pending = Some(p);
+        self.status = "Refreshing…".into();
+        self.mode = Mode::Read;
+        self.left = 0;
+    }
     pub fn update(&mut self) -> bool {
+        if self.editor.is_some() {
+            return false;
+        }
+        if self.saves != self.ws.saves()
+            && self.pending.is_none()
+            && self.graph.is_none()
+            && matches!(self.mode, Mode::Read | Mode::Tree)
+        {
+            self.saves = self.ws.saves();
+            self.refresh_note();
+        }
         let mut dirty = false;
         if let Some(browser) = &mut self.browser
             && let Some(page) = browser.changed()
@@ -603,6 +634,14 @@ impl<'a> App<'a> {
         true
     }
     pub fn key(&mut self, key: KeyEvent) -> bool {
+        if let Some(editor) = &mut self.editor {
+            if editor.key(&self.ws, key) {
+                self.editor = None;
+                self.saves = self.ws.saves();
+                self.refresh_note();
+            }
+            return true;
+        }
         let ctrl = key.modifiers.contains(M::CONTROL);
         let code = key.code;
         let interrupt = ctrl && code == K::Char('c');
@@ -726,13 +765,20 @@ impl<'a> App<'a> {
             K::Char('/') => self.overlay(Mode::Files),
             K::Char('b') => self.overlay(Mode::Backlinks),
             K::Char('o') => self.overlay(Mode::Outline),
-            K::Char('r') => {
-                let p = self.current();
-                self.worker.submit(Job::Refresh(p.file.clone()));
-                self.pending = Some(p);
-                self.status = "Refreshing…".into();
-                self.mode = Mode::Read;
-                self.left = 0;
+            K::Char('r') => self.refresh_note(),
+            K::Char('e') if self.mode == Mode::Read && self.doc.is_some() => {
+                if self.ws.editing() {
+                    self.preview(false);
+                    match crate::edit::Editor::open(&self.ws, &self.position.file, self.source()) {
+                        Ok(editor) => self.editor = Some(editor),
+                        Err(_) => {
+                            self.status =
+                                "Read only — check size, permissions and line endings".into()
+                        }
+                    }
+                } else {
+                    self.status = "Start with --edit to edit notes".into();
+                }
             }
             K::Char('m') if !self.raw && !self.media.diagrams.is_empty() => {
                 let anchor = self.source();
@@ -802,6 +848,9 @@ impl<'a> App<'a> {
         true
     }
     pub fn mouse(&mut self, event: MouseEvent) -> bool {
+        if self.editor.is_some() {
+            return false;
+        }
         if let Some(panel) = &mut self.graph {
             if let Some(k) = panel.mouse(event) {
                 self.key(k.into());
@@ -910,6 +959,10 @@ impl<'a> App<'a> {
         if h < 5 || w < 12 {
             self.selection = None;
             frame.render_widget("Resize", area);
+            return;
+        }
+        if let Some(editor) = &mut self.editor {
+            editor.draw(&self.ws, frame);
             return;
         }
         if let Some(panel) = &mut self.graph {
@@ -1053,6 +1106,8 @@ impl<'a> App<'a> {
             self.targets
                 .push((Rect::new(0, h - 1, 6, 1), Target::Button(K::Char('y'))));
             "[Copy]  Ctrl+C / y   Esc cancel"
+        } else if self.ws.editing() && !overlay && !self.raw {
+            " e edit  g graph  / files  F2 raw  ? help  q quit"
         } else if self.raw && !overlay {
             " Raw Markdown   Esc return   ← → pan"
         } else if !overlay && !self.media.diagrams.is_empty() {
@@ -1091,7 +1146,7 @@ impl<'a> App<'a> {
                 " b backlinks    g link graph",
                 " F2          Hold for raw Markdown",
                 " m           Diagram / source",
-                " r           Refresh",
+                " r refresh   e edit (--edit)",
                 " Esc         Dismiss",
                 " q           Quit",
             ];

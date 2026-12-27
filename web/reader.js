@@ -5,6 +5,9 @@ history.scrollRestoration = 'manual'
 const article = document.querySelector('article')
 const header = document.querySelector('main > header')
 const graph = document.querySelector('#graph')
+const editor = document
+  .querySelector('#edit-template')
+  .content.querySelector('dialog')
 const tree = document.querySelector('#tree')
 const finder = document.querySelector('#finder')
 const input = finder.querySelector('input')
@@ -149,7 +152,7 @@ input.onkeydown = (event) => {
   else navigateResults(event.key)
 }
 document.addEventListener('keydown', (e) => {
-  if (graph.open) return
+  if (graph.open || editor.open) return
   if (
     e.key === '/' &&
     !e.ctrlKey &&
@@ -476,6 +479,12 @@ function syncPage(file, length, map) {
     stream.onmessage = ({ data }) => {
       const [{ file: next, fragment, offset }, sender] = JSON.parse(data)
       if (!next || sender === client) return
+      if (editor.open) {
+        if (next !== file)
+          editor.querySelector('small').textContent =
+            'Paired reader moved to ' + next + '. Finish editing to follow.'
+        return
+      }
       const hash = fragment ? '#' + encodeURIComponent(fragment) : ''
       if (next !== file) {
         stop()
@@ -503,10 +512,10 @@ function syncPage(file, length, map) {
   if (opened) window.addEventListener('hashchange', () => connect(true))
   connect(opened && !mirrored)
   function share() {
-    if (!stream || timer || lastY === scrollY) return
+    if (editor.open || !stream || timer || lastY === scrollY) return
     timer = setTimeout(() => {
       timer = null
-      if (lastY === scrollY) return
+      if (editor.open || lastY === scrollY) return
       lastY = scrollY
       const bottom =
         scrollY + innerHeight >= document.documentElement.scrollHeight - 1
@@ -559,6 +568,11 @@ async function read() {
   }
   const payload = await response.json()
   renderArticle(payload)
+  if (index.edit) {
+    const { enable } = await import('./edit.js')
+    document.body.append(editor)
+    enable(editor, index, path, payload, sanitize)
+  }
   enableBacklinks(file)
   const openGraph = document.querySelector('#graph-open')
   openGraph.hidden = false
@@ -616,6 +630,7 @@ function enableSource(source, map, reflow) {
   }
   window.addEventListener('keydown', (e) => {
     if (
+      editor.open ||
       graph.open ||
       e.key !== 'F2' ||
       e.ctrlKey ||
@@ -647,16 +662,18 @@ function enableSource(source, map, reflow) {
   )
 }
 
+function sanitize(html) {
+  return window.DOMPurify.sanitize(html, {
+    RETURN_DOM_FRAGMENT: true,
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
+    FORBID_ATTR: ['style', 'autofocus'],
+  })
+}
+
 function renderArticle(payload) {
   revision = payload.revision
-  article.replaceChildren(
-    window.DOMPurify.sanitize(payload.html, {
-      RETURN_DOM_FRAGMENT: true,
-      USE_PROFILES: { html: true },
-      FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
-      FORBID_ATTR: ['style', 'autofocus'],
-    }),
-  )
+  article.replaceChildren(sanitize(payload.html))
   for (const link of article.querySelectorAll('a[href]')) {
     if (
       ['http:', 'https:'].includes(link.protocol) &&

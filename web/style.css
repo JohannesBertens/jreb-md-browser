@@ -878,3 +878,74 @@ html:has(#graph[open]) {
     padding: 0.65rem;
   }
 }
+
+#edit,
+#editor button {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  border: 1px solid var(--rule);
+}
+#edit[hidden],
+#editor [hidden] {
+  display: none;
+}
+#editor[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: min(64rem, 96vw);
+  height: 92dvh;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+#editor::backdrop {
+  background: #23190e66;
+}
+#editor strong {
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+.edit-tools {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+#editor #save {
+  color: white;
+  background: var(--accent);
+}
+#editor small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#editor textarea,
+#editor article {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  width: 100%;
+  margin: 0;
+  padding: 1rem;
+}
+#editor textarea {
+  resize: none;
+  background: var(--linen);
+  color: inherit;
+  border: 1px solid var(--rule);
+  font:
+    1rem/1.6 ui-monospace,
+    monospace;
+  tab-size: 4;
+}
+@media (max-width: 460px) {
+  main > header:has(#edit:not([hidden])) {
+    gap: 0.25rem;
+    padding-inline: 0.65rem;
+  }
+  main > header:has(#edit:not([hidden])) :is(#edit, #raw, #graph-open) {
+    padding-inline: 0.35rem;
+  }
+}

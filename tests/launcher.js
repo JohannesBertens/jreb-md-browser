@@ -2,10 +2,10 @@ import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
-export async function start(root) {
+export async function start(root, args = []) {
   const child = spawn(
     resolve(process.env.MD_BINARY ?? 'target/release/md-explorer'),
-    ['web', '--no-open'],
+    ['web', '--no-open', ...args],
     { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] },
   )
   const server = {
