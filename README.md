@@ -1,52 +1,154 @@
-# jreb-md-browser
+# md-explorer
 
-Use **md-explorer** to browse project documentation or personal notes in your browser or terminal. Both native readers use the same Rust library to parse Markdown, follow links, search text and find backlinks. Documents stay on disk. The browser can load remote images.
+Read a folder of Markdown in your terminal, in a browser, or in both at once. Search across files, follow wiki links, jump to headings and see which notes link back to the page you’re reading. The reader works on the files in place and keeps its index in memory.
 
-The [architecture guide](docs/Architecture.md) shows how `reader-core` supplies documents to `reader-web` and `reader-tui`. The [field guide](fixtures/README.md) is a small example you can open in either reader.
+[Install](#getting-started) · [Run](#usage) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Development](#development)
 
 ## Getting started
 
-### Install a prebuilt reader
+**The standalone download includes both readers.** You don’t need Rust, Cargo, Node.js or a running web service to use it.
 
-Download the archive for your computer from [GitHub Releases](https://github.com/JohannesBertens/jreb-md-browser/releases/latest). Choose `darwin-arm64` for Apple silicon, `darwin-x64` for Intel Macs, `linux-x64-gnu` for x64 Linux with glibc or `win32-x64` for Windows. Compare its SHA-256 with the entry in `SHA256SUMS`, extract it and place `md-explorer` (Windows uses `md-explorer.exe`) on your PATH. The binary includes both readers and needs neither Node.js nor Cargo.
+| Version | How to get it | What to expect |
+| --- | --- | --- |
+| [v0.3.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.3.0) | Published archives, Homebrew or the pinned GitHub launcher | Opens the browser by default. Run `md-explorer tui` for the terminal. |
+| v0.5.0 | [Download a preview](#preview-builds) or [build from source](#build-from-source) | Starts in the terminal, pairs with the browser using Ctrl+P and displays native terminal images. |
 
-On macOS or x64 Linux you can also use Homebrew. Review the [formula](https://github.com/JohannesBertens/jreb-md-browser/blob/main/Formula/md-explorer.rb) first. Skip the trust command if your Homebrew version does not support it.
+Check [GitHub Releases](https://github.com/JohannesBertens/jreb-md-browser/releases/latest) for the latest published build. Run `md-explorer --version` to see which version is on your PATH.
+
+### Homebrew on macOS and Linux
+
+Use Homebrew on Apple silicon, Intel Macs or x64 Linux with glibc. Review the [formula](https://github.com/JohannesBertens/jreb-md-browser/blob/main/Formula/md-explorer.rb) before trusting it. Older Homebrew versions may omit the `trust` command.
 
 ```sh
 brew tap johannesbertens/md-explorer https://github.com/JohannesBertens/jreb-md-browser
-# For Homebrew versions that require trust, review the formula before trusting it.
 brew trust --formula johannesbertens/md-explorer/md-explorer
 brew install johannesbertens/md-explorer/md-explorer
+md-explorer --version
 ```
 
-With Node.js 22 or newer and npm 11 you can run the GitHub launcher in any folder. It uses prebuilt GitHub Release packages, with no compilation or install scripts.
+To update later, run `brew update` followed by `brew upgrade johannesbertens/md-explorer/md-explorer`.
+
+### Standalone download
+
+If you download manually, choose the archive for your system and get `SHA256SUMS` from the **same release**. The `.tgz` files are for the npm launcher.
+
+| System | Archive ending |
+| --- | --- |
+| macOS, Apple silicon | `darwin-arm64.tar.gz` |
+| macOS, Intel | `darwin-x64.tar.gz` |
+| Linux, x86-64 with glibc | `linux-x64-gnu.tar.gz` |
+| Windows, x64 | `win32-x64.zip` |
+
+**macOS and Linux** — This script downloads the latest matching archive, verifies its checksum and installs the executable in `~/.local/bin`. It replaces any existing copy there.
 
 ```sh
-npx --yes github:JohannesBertens/jreb-md-browser#v0.5.0
+(
+  set -eu
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) platform=darwin-arm64 ;;
+    Darwin-x86_64) platform=darwin-x64 ;;
+    Linux-x86_64) platform=linux-x64-gnu ;;
+    *) echo "No matching archive. See Build from source." >&2; exit 1 ;;
+  esac
+  base=https://github.com/JohannesBertens/jreb-md-browser/releases/latest/download
+  work=$(mktemp -d)
+  cd "$work"
+  curl -fsSLO "$base/SHA256SUMS"
+  archive=$(awk -v suffix="-$platform.tar.gz" 'index($2, suffix) {print $2}' SHA256SUMS)
+  test -n "$archive"
+  curl -fsSLO "$base/$archive"
+  awk -v file="$archive" '$2 == file' SHA256SUMS > selected.sha256
+  if command -v sha256sum >/dev/null; then
+    sha256sum -c selected.sha256
+  else
+    shasum -a 256 -c selected.sha256
+  fi
+  tar -xzf "$archive" md-explorer
+  install -d "$HOME/.local/bin"
+  install -m 755 md-explorer "$HOME/.local/bin/md-explorer"
+  rm md-explorer "$archive" selected.sha256 SHA256SUMS
+  cd "$HOME"
+  rmdir "$work"
+)
+export PATH="$HOME/.local/bin:$PATH"
+md-explorer --version
 ```
 
-If Git fetching is unavailable, use `npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.5.0`. Keep optional dependencies enabled. Add `tui` for terminal mode or `--no-open` to print the local URL.
+If the command disappears in a new shell, add the `export PATH` line to `~/.zshrc` or `~/.bashrc`. To upgrade, repeat the download and verification.
 
-After [npm publication](docs/Releasing.md), the registry equivalents are `npx jreb-md-browser` and `npm install -g jreb-md-browser`.
+**Windows** — Save the ZIP and `SHA256SUMS` in the same folder. Open PowerShell there and run the following. The checksum must match before extraction.
 
-### Usage
+```powershell
+$zip = Get-ChildItem -File 'md-explorer-v*-win32-x64.zip' |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+if ((Get-Content .\SHA256SUMS) -notcontains "$hash  $($zip.Name)") {
+    throw 'Checksum mismatch. Check that both files came from the same release.'
+}
+$bin = Join-Path $env:LOCALAPPDATA 'Programs\md-explorer'
+Expand-Archive -LiteralPath $zip.FullName -DestinationPath $bin -Force
+$env:Path = "$bin;$env:Path"
+md-explorer --version
+```
 
-Change into any folder of Markdown files. The current source build opens the terminal reader in Herdr and other interactive terminals. Run `md-explorer web` to go straight to the browser.
+For future PowerShell windows, add `%LOCALAPPDATA%\Programs\md-explorer` to your user **Path** in Windows Environment Variables.
 
-| Command | What opens |
+### Run once with npx
+
+With Node.js 22 or newer and npm 11, run this from your notes folder. The GitHub launcher downloads the matching prebuilt package. Keep npm optional dependencies enabled.
+
+```sh
+npx --yes github:JohannesBertens/jreb-md-browser#v0.3.0 tui
+```
+
+If Git fetching is unavailable, use the [source archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.3.0) directly.
+
+```sh
+npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.3.0 tui
+```
+
+### Preview builds
+
+To try v0.5.0 without a compiler, sign in to GitHub and open a successful [Actions run on main](https://github.com/JohannesBertens/jreb-md-browser/actions?query=branch%3Amain+is%3Asuccess). These temporary builds expire. For a stable installation use the release archives above.
+
+1. Under **Artifacts**, download the full build for your system. Choose `md-explorer-macos-15` for Apple silicon, `md-explorer-macos-15-intel` for Intel Macs, `md-explorer-ubuntu-24.04` for Linux x64 or `md-explorer-windows-2025` for Windows x64. The smaller `terminal-*` artifacts omit browser support.
+2. Unzip the artifact. Extract the **platform-specific** archive inside it, for example `tar -xzf jreb-md-browser-darwin-arm64-0.5.0.tgz` on Apple silicon.
+3. On macOS or Linux, run `chmod +x package/md-explorer` and `./package/md-explorer --version`. On Windows, run `.\package\md-explorer.exe --version`. Move the executable to a folder on your PATH.
+
+## Usage
+
+Start in the directory you want to read. The reader uses your **current working directory** as the root. It opens the root README or the first Markdown file it finds.
+
+```sh
+cd ~/Documents/notes
+md-explorer tui
+```
+
+The following controls describe **v0.5.0**. Run `md-explorer --help` for the options in your build.
+
+| Command | Behavior |
 | --- | --- |
-| `md-explorer` | Terminal reader when stdin and stdout are terminals, otherwise web mode |
-| `md-explorer web` | Browser and a local URL |
-| `md-explorer web --no-open` | Local URL only |
-| `md-explorer tui` | Interactive terminal reader |
+| `md-explorer` | Starts the terminal reader in an interactive shell, including Herdr. Redirected input or output selects web mode. |
+| `md-explorer tui` | Opens the terminal reader explicitly. Requires an interactive terminal. |
+| `md-explorer web` | Starts an independent local server and opens the browser. |
+| `md-explorer web --no-open` | Prints the local address without launching a browser. |
+| `md-explorer web --lan --no-open` | Prints network addresses. Anyone who can reach the port can read the files. See [Local access](#local-access). |
 
-The executable embeds the browser assets. Copy it to a directory on your PATH to use it without Node or the checkout. Press **Ctrl+C** to stop the server.
+### Read in both windows
+
+1. Open a note in the terminal and press **Ctrl+P** or **w**. The first press starts a local server and opens your current section in the browser.
+2. Follow a link, choose a heading or scroll vertically in either window. The other reader and tabs connected to that server follow the same passage. Different line wrapping and diagram sizes can shift the exact line.
+3. Press **Ctrl+P** again to reopen the browser on the same server. Press **q** in the terminal to quit and stop the server.
+
+Search prompts, horizontal scrolling and text selection stay local. For a separate reading session, run `md-explorer web` in another shell. Stop that server with **Ctrl+C**.
 
 ### Terminal controls
 
 | Keys | Action |
 | --- | --- |
 | Tab, arrows, Enter | Switch between the tree and document, move, select |
+| Page Up, Page Down or Space | Scroll up a page or down a page |
+| Home, End | Jump to the beginning or end |
 | `/`, Ctrl+F | Find a file or search document text |
 | `[`, `]`, Enter | Select the previous or next link or disclosure and activate it |
 | `o`, `b`, Backspace | Show headings, show backlinks, go back |
@@ -61,7 +163,9 @@ In mouse-enabled terminals, including Herdr, click folders to expand or collapse
 
 On narrow terminals Tab switches between full-width panes. Headings, links, lists, tables and inline code use terminal styling. Mermaid diagrams use Unicode lines, arrows, and charts. Some details differ from the browser, including simplified C4 relationships and pie slices shown as proportional bars. If a diagram cannot render, its source stays readable. Try the [sample diagram](#example-diagram).
 
-The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG images inline. Images fit the reading pane and scroll with the text. The reader chooses a graphics protocol at startup.
+### Terminal images
+
+The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and SVG images inline. Images fit the reading pane and scroll with the text. The reader chooses a graphics protocol at startup. SVG text uses installed system fonts. A missing font can change the appearance of labels.
 
 | Terminal | Image rendering |
 | --- | --- |
@@ -72,15 +176,9 @@ The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG images inl
 
 Set `NO_COLOR=1` for monochrome shading. Remote images are never fetched in the terminal. Unsupported images and files that exceed the memory budget show a caption.
 
-### Read in both windows
-
-Press **Ctrl+P** to open the current section in your browser. Open a Markdown page or follow a heading in either window and the other follows. Vertical scrolling also follows in both directions across the terminal and browser tabs on that server. The readers match positions in the Markdown source, so wrapping and diagrams can shift the exact line. Horizontal scrolling, text selection and search prompts stay local. Press Ctrl+P again to reopen the browser on the same server. Quitting the TUI stops the server.
-
-For an independent browser session run `md-explorer web`. Passing `--lan` or `--no-open` on the command line also selects standalone web mode.
-
 ## Reading files
 
-The reader opens the root README first, falling back to the first Markdown file. Select a file in the index or follow a [link to another document](PRODUCT.md#product-purpose). External HTTP and HTTPS links open in a separate tab without sending a referrer. Use your browser’s Back and Forward buttons to retrace your steps. Refresh to see changes on disk.
+Select a file in the tree or follow a link such as the [field guide](fixtures/README.md). In the browser, local documents and headings open in the current tab. External HTTP and HTTPS links open in a new tab without an opener or referrer. Email links use your configured mail handler. Refresh the browser or press `r` in the terminal to see changes on disk.
 
 | Content | Support |
 | --- | --- |
@@ -125,44 +223,76 @@ A YAML mapping between `---` lines at the start of a file opens as **Properties*
 
 ## Local access
 
-By default the read-only server listens on 127.0.0.1. Use a folder you trust. Other local processes can read its Markdown and supported images while the server runs. Hidden paths, symbolic links and node_modules are skipped. Scripts and unsafe HTML are filtered. Remote images can contact external hosts.
+By default the read-only server listens on 127.0.0.1. Use a folder you trust. Other local processes can read its Markdown and supported images while the server runs. Dot-prefixed paths, symbolic links and `node_modules` are skipped. Scripts and unsafe HTML are filtered. Remote images can contact external hosts.
 
-For a trusted network, add `--lan` to bind to 0.0.0.0 and print IPv4 URLs. Anyone who can reach the port can read the served files without authentication.
+The Ctrl+P session stays on this computer. To share the standalone web reader on a trusted network, add `--lan` to bind to 0.0.0.0 and print IPv4 URLs. Anyone who can reach the port can read the served files without authentication.
 
-## Development
+## Build from source
 
-Build from a checkout with current stable Rust and Node.js 22 or newer.
+Use this route for v0.5.0 on `main`. Install [Git](https://git-scm.com/downloads), [stable Rust with Cargo](https://rustup.rs/) and [Node.js](https://nodejs.org/) 22 or newer with npm. The build embeds the browser assets in the executable. Once installed, the reader runs without those tools.
 
 ```sh
+git clone https://github.com/JohannesBertens/jreb-md-browser.git
+cd jreb-md-browser
 npm ci
 cargo build --release --locked -p md-explorer
-export PATH="$PWD/target/release:$PATH"
 ```
 
-For a **terminal-only** executable, Rust alone is enough. Run the following in the repository. This smaller build opens the terminal by default and has no HTTP server.
+On macOS or Linux, install the resulting binary and try the included notes.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 target/release/md-explorer "$HOME/.local/bin/md-explorer"
+export PATH="$HOME/.local/bin:$PATH"
+md-explorer --version
+(cd fixtures && md-explorer)
+```
+
+On Windows, copy `target\release\md-explorer.exe` to a directory on your user Path. To try it from the checkout first, run `.\target\release\md-explorer.exe tui`.
+
+### Terminal-only build
+
+This build needs only Rust and the platform build tools. It has no web server or Ctrl+P pairing. Run these commands from the repository root.
 
 ```sh
 cargo build --release --locked -p md-explorer --no-default-features --target-dir target/tui-only
 target/tui-only/release/md-explorer
 ```
 
-After `npm ci`, run `npm start` to build and launch the native reader. Browser tests use the release executable by default. Set `MD_BINARY` to test another build.
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Command not found | Run `command -v md-explorer` on macOS or Linux, or `Get-Command md-explorer` in PowerShell. Check your PATH and reopen the terminal. |
+| The browser opens instead of the terminal | Check `md-explorer --version`. Use `md-explorer tui` on v0.3.0. The terminal reader needs interactive input and output. |
+| Ctrl+P does nothing | Use the full v0.5.0 build. Try `w` if your terminal intercepts Ctrl+P. If the browser stays closed, open the URL in the status line. |
+| Images look like blocks | Check the [terminal graphics table](#terminal-images), unset `NO_COLOR` and restart the reader. Try the browser for full detail. |
+| A note is missing | Check the working directory, extension and [access rules](#local-access). Save the file as UTF-8 and refresh. |
+
+## Development
+
+After building both variants, run the checks below from the repository root. Browser tests use the release executable unless you set `MD_BINARY`. Use `npm start` to rebuild and run the full reader during development.
 
 ```sh
-cargo test --locked --workspace
-cargo build --release --locked -p md-explorer
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --release --workspace --locked
 npx playwright install chromium
 npm test
+npm run stage
+npm run test:package
 ```
 
-On Linux, install `pexpect` and `pyte` in a Python virtual environment. With both release builds above available, run the terminal and packaging checks.
+On macOS or Linux, run the pseudo-terminal and offline launcher tests in a Python virtual environment. Add `--browser` to the full terminal test to check two-way synchronization. That option also opens your system browser.
 
 ```sh
-python3 tests/graphics.py target/release/md-explorer
-python3 tests/terminal.py target/release/md-explorer
-python3 tests/terminal.py target/tui-only/release/md-explorer --only
-npm run stage
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install pexpect pyte
+python tests/graphics.py target/release/md-explorer
+python tests/terminal.py target/release/md-explorer
+python tests/terminal.py target/tui-only/release/md-explorer --only
 MD_TEST_PTY=1 npm run test:package
 ```
 
-See [Architecture](docs/Architecture.md) for shared behavior, adapter responsibilities, benchmarks and release checks. [Next steps](docs/Next%20steps.md) connects the original feature research to both readers and lists release checks.
+See [Architecture](docs/Architecture.md) for parsing, rendering and performance, [Next steps](docs/Next%20steps.md) for feature plans and [Releasing](docs/Releasing.md) for distribution checks.
