@@ -36,12 +36,15 @@ with tempfile.TemporaryDirectory() as folder:
         env = dict(os.environ, TERM="xterm-256color", TERM_PROGRAM=program)
         for key in ["TMUX", "NO_COLOR", "LC_TERMINAL", "WEZTERM_EXECUTABLE"]:
             env.pop(key, None)
-        with pexpect.spawn(binary, cwd=folder, env=env, dimensions=(12, 63),
+        # Finish spawning the PTY before starting the reader’s 180 ms probe.
+        gate = 'read -r start && exec "$1"'
+        with pexpect.spawn("/bin/sh", ["-c", gate, "sh", binary],
+                           cwd=folder, env=env, dimensions=(12, 63),
                            timeout=30, maxread=8192, searchwindowsize=8448) as p:
-            # A terminal answers immediately. Do not spend the probe deadline in pexpect.
             p.delaybeforesend = None
             # The high-density upload is several MiB in small PTY reads.
             p.delayafterread = None
+            p.sendline(b"start")
             p.expect_exact(b"\x1b[5n")
             unmeasured = reply.endswith(b"\x1b[0n")
             p.send(reply if unmeasured else reply + cells)
