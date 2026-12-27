@@ -2,7 +2,7 @@ name: Documentation
 on:
   push:
     branches: [main]
-    paths: ['README.md', 'CONTRIBUTING.md', 'docs/**', 'install.*', 'mkdocs.yml', 'packaging/docs.sh', '.github/workflows/pages.yml']
+    paths: ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/**', 'install.*', 'mkdocs.yml', 'packaging/docs.sh', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

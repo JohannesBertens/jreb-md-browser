@@ -4,7 +4,7 @@ out=dist/manual
 mkdir -p "$out/docs"
 repo=https://github.com/JohannesBertens/jreb-md-browser/blob/main
 # The manual uses the same Markdown as GitHub. Keep source-only links on GitHub.
-for file in README.md CONTRIBUTING.md docs/*.md; do
+for file in README.md CHANGELOG.md CONTRIBUTING.md docs/*.md; do
     dest=$file
     if [ "$file" = README.md ]; then dest=index.md; fi
     sed -e "s|](fixtures/README.md)|]($repo/fixtures/README.md)|g" \

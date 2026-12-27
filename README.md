@@ -2,7 +2,7 @@
 
 Read a folder of Markdown in your terminal, in a browser, or in both at once. Search across files, follow wiki links, jump to headings and see which notes link back to the page you’re reading. The reader works on the files in place and keeps its index in memory.
 
-[Documentation](https://johannesbertens.github.io/jreb-md-browser/) · [Install](#getting-started) · [Run](#usage) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
+[Documentation](https://johannesbertens.github.io/jreb-md-browser/) · [Install](#getting-started) · [Run](#usage) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Getting started
 
@@ -30,7 +30,7 @@ Review the [shell installer](https://github.com/JohannesBertens/jreb-md-browser/
 
 - **Make it permanent** by adding the export line to `~/.zshrc` or `~/.bashrc`. On Windows, add `%LOCALAPPDATA%\Programs\md-explorer` to your user Path in Environment Variables.
 - **Change the location** by setting `MD_EXPLORER_INSTALL_DIR` to an absolute directory before running the installer.
-- **Update** by closing the reader and rerunning the installer. To pin a release, download the script first and run `sh install.sh v0.5.0` or `.\install.ps1 -Tag v0.5.0`.
+- **Update** by closing the reader and rerunning the installer. To pin a release, download the script first and run `sh install.sh v0.6.0` or `.\install.ps1 -Tag v0.6.0`.
 - **Uninstall** by deleting the installed `md-explorer` or `md-explorer.exe`. Homebrew users can run `brew uninstall md-explorer`.
 
 ### Homebrew on macOS and Linux
@@ -88,13 +88,13 @@ For future PowerShell windows, add `%LOCALAPPDATA%\Programs\md-explorer` to your
 With Node.js 22 or newer and npm 11, run this from your notes folder. The GitHub launcher downloads the matching prebuilt package. Keep npm optional dependencies enabled.
 
 ```sh
-npx --yes github:JohannesBertens/jreb-md-browser#v0.5.0 tui
+npx --yes github:JohannesBertens/jreb-md-browser#v0.6.0 tui
 ```
 
-If Git fetching is unavailable, use the [source archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.5.0) directly.
+If Git fetching is unavailable, use the [source archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.6.0) directly.
 
 ```sh
-npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.5.0 tui
+npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.6.0 tui
 ```
 
 ### Preview builds
@@ -102,7 +102,7 @@ npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/ref
 To try unreleased changes without a compiler, sign in to GitHub and open a successful [native build](https://github.com/JohannesBertens/jreb-md-browser/actions/workflows/native.yml). Routine builds provide Linux packages. Choose a manual run for all four platforms and terminal-only previews. These temporary builds expire. For a stable installation use the release archives above.
 
 1. Under **Artifacts**, download the full build for your system. Choose `md-explorer-macos-15` for Apple silicon, `md-explorer-macos-15-intel` for Intel Macs, `md-explorer-ubuntu-24.04` for Linux x64 or `md-explorer-windows-2025` for Windows x64. The smaller `terminal-*` artifacts omit browser support.
-2. Unzip the artifact. Extract the **platform-specific** archive inside it, for example `tar -xzf jreb-md-browser-darwin-arm64-0.5.0.tgz` on Apple silicon.
+2. Unzip the artifact. Extract the **platform-specific** archive inside it, for example `tar -xzf jreb-md-browser-darwin-arm64-0.6.0.tgz` on Apple silicon.
 3. On macOS or Linux, run `chmod +x package/md-explorer` and `./package/md-explorer --version`. On Windows, run `.\package\md-explorer.exe --version`. Move the executable to a folder on your PATH.
 
 ## Usage
@@ -114,13 +114,13 @@ cd ~/Documents/notes
 md-explorer tui
 ```
 
-The following controls describe **v0.5.0**. Run `md-explorer --help` for the options in your build.
+The following controls describe **v0.6.0**. Run `md-explorer --help` for the options in your build.
 
 | Command | Behavior |
 | --- | --- |
 | `md-explorer` | Starts the terminal reader in an interactive shell, including Herdr. Redirected input or output selects web mode. |
 | `md-explorer tui` | Opens the terminal reader explicitly. Requires an interactive terminal. |
-| `md-explorer tui --no-open` | On main, Ctrl+P prints the paired URL without launching the system browser. |
+| `md-explorer tui --no-open` | Ctrl+P prints the paired URL without launching the system browser. |
 | `md-explorer web` | Starts an independent local server and opens the browser. |
 | `md-explorer web --no-open` | Prints the local address without launching a browser. |
 | `md-explorer web --lan --no-open` | Prints network addresses. Anyone who can reach the port can read the files. See [Local access](#local-access). |
@@ -135,7 +135,7 @@ Search prompts, horizontal scrolling and text selection stay local. For a separa
 
 ### Explore the link graph
 
-Available on `main` after v0.5.0. Open **Graph** in the browser header or press **g** in the terminal. The current note sits in the center. Arrows in the list show notes that link to it (↙), notes it links to (↗) and links in both directions (↔). Gray dots represent other notes. Open a note from the plot or list to navigate in both paired readers. **Esc** returns to the article.
+Open **Graph** in the browser header or press **g** in the terminal. The current note sits in the center. A `README.md` node shows its containing folder’s name. Arrows in the list show notes that link to it (↙), notes it links to (↗) and links in both directions (↔). Gray dots represent other notes. Open a note from the plot or list to navigate in both paired readers. **Esc** returns to the article.
 
 | Action | Browser | Terminal |
 | --- | --- | --- |
@@ -143,13 +143,13 @@ Available on `main` after v0.5.0. Open **Graph** in the browser header or press 
 | Explore farther | Click + next to a path, then − to collapse | Space on the selected note |
 | Change scope | Choose nearby, incoming, outgoing or the whole folder | Press `d` to cycle |
 | Filter by path | Type in the filter | Press `/`, type, then Enter to finish or Esc to clear |
-| Zoom | Wheel or + and −, drag to pan, Fit to reset | + and − zoom around the selection, 0 resets |
+| Zoom | Wheel up to zoom in, down to zoom out. Drag to pan, Fit to reset | Wheel up to zoom in, down to zoom out. + and − also work, 0 resets |
 
 The graph starts with up to 16 neighbors, ranked by connection count. Expanding branches or choosing **Whole folder** shows up to 32 other notes. Use the folder view and filter to find a hidden or unlinked file. Dense graphs hide secondary connections until you hover, focus or select a note. Only resolved Markdown and wiki links between readable notes count. Repeated links and heading fragments share one connection.
 
 ### View raw Markdown
 
-On `main` after v0.5.0, hold **F2** while reading to see the original Markdown. Release to return to the rendered page. In terminals without key-release reporting, press **Esc** to return. The terminal preview supports up to 250,000 lines. In the browser, click **Raw** at the top right to keep the source visible and click it again to return. This view is read-only. The other reader keeps its own display mode.
+Hold **F2** while reading to see the original Markdown. Release to return to the rendered page. In terminals without key-release reporting, press **Esc** to return. The terminal preview supports up to 250,000 lines. In the browser, click **Raw** at the top right to keep the source visible and click it again to return. This view is read-only. The other reader keeps its own display mode.
 
 ### Terminal controls
 
@@ -275,7 +275,7 @@ target/tui-only/release/md-explorer
 | --- | --- |
 | Command not found | Run `command -v md-explorer` on macOS or Linux, or `Get-Command md-explorer` in PowerShell. Check your PATH and reopen the terminal. |
 | The browser opens instead of the terminal | Check `md-explorer --version`. Use `md-explorer tui` to force terminal mode. The terminal reader needs interactive input and output. |
-| Ctrl+P does nothing | Use the full v0.5.0 build. Try `w` if your terminal intercepts Ctrl+P. If the browser stays closed, open the URL in the status line. |
+| Ctrl+P does nothing | Use the full v0.6.0 build. Try `w` if your terminal intercepts Ctrl+P. If the browser stays closed, open the URL in the status line. |
 | Images look like blocks | Check the [terminal graphics table](#terminal-images), unset `NO_COLOR` and restart the reader. Try the browser for full detail. |
 | A note is missing | Check the working directory, extension and [access rules](#local-access). Save the file as UTF-8 and refresh. |
 

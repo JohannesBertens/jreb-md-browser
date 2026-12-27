@@ -1,0 +1,23 @@
+# Changelog
+
+## [v0.6.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.6.0) — 2026-12-27
+
+- Graph nodes for `README.md` show the containing folder’s name, including the root folder. Use the scroll wheel to zoom in either reader.
+- Explore incoming and outgoing links with **Graph** in the browser or **g** in the terminal. Filter by path, expand connected notes or browse the whole folder. Open a node to navigate in both paired readers.
+- The web reader keeps the filename, page outline and view controls visible while scrolling.
+- Hold **F2** to preview Markdown source. Click **Raw** to keep it visible in the browser. Use **Esc** to leave the preview in terminals without key release events.
+- Use `md-explorer tui --no-open` to pair a browser manually.
+- Run the full development suite locally with `./scripts/check.sh`. Routine GitHub checks now focus on Linux, with all four native builds retained for releases.
+
+## [v0.5.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.5.0) — 2026-12-27
+
+- Added a searchable GitHub Pages manual, contributor guide and checksum-verified installers for macOS, Linux and Windows.
+- Improved terminal SVG text rendering and added native graphics using Kitty, iTerm2 and SIXEL protocols where supported. Images scale with the terminal, use bounded memory and fall back to Unicode.
+- Widened the web reader. External HTTP and HTTPS links open in a separate tab with opener and referrer protection.
+- Interactive terminals now start in the TUI. Press **Ctrl+P** or **w** to open a paired browser and synchronize documents, headings and scrolling.
+
+## [v0.3.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.3.0) — 2026-12-27
+
+- Published standalone binaries for Apple silicon, Intel Macs, Linux x64 and Windows x64, with Homebrew and GitHub-based npx installation.
+- Added a terminal reader with keyboard and mouse navigation, folder selection and clipboard support.
+- Introduced browser reading, filename and text search, wiki links, heading outlines, backlinks, YAML properties, callouts, images and Mermaid diagrams.

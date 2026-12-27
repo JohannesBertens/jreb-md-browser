@@ -31,6 +31,7 @@ pub struct GraphQuery {
 #[derive(Serialize, Clone)]
 pub struct GraphNode {
     pub file: String,
+    pub display: String,
     pub degree: usize,
     pub expandable: bool,
     pub relation: &'static str,
@@ -86,7 +87,7 @@ impl Network {
             last: None,
         }
     }
-    fn view(&self, files: &[String], root: usize, query: &GraphQuery) -> Graph {
+    fn view(&self, files: &[String], workspace: &str, root: usize, query: &GraphQuery) -> Graph {
         let filter = query.filter.trim().to_lowercase();
         let matches = |i: usize| {
             i != root
@@ -146,8 +147,18 @@ impl Network {
                     None => "other",
                 }
             };
+            let file = &files[id];
+            // Keep the full path as the link target. Lists show the parent path,
+            // while the plotted label uses its last component.
+            let display = if crate::basename(file).eq_ignore_ascii_case("README.md") {
+                file.rsplit_once('/')
+                    .map_or(workspace, |(parent, _)| parent)
+            } else {
+                file
+            };
             nodes.push(GraphNode {
-                file: files[id].clone(),
+                file: file.clone(),
+                display: display.to_owned(),
                 degree: self.links[id].len(),
                 expandable: !folder
                     && ids.len() <= LIMIT
@@ -192,7 +203,7 @@ impl Workspace {
         if !network.valid[root] {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        let view = network.view(&catalog.files, root, query);
+        let view = network.view(&catalog.files, &self.folder, root, query);
         network.last = Some((query.clone(), view.clone()));
         Ok(view)
     }
@@ -300,6 +311,8 @@ mod tests {
         let view = |q: &GraphQuery| ws.graph(q, || false).unwrap();
         let g = view(&q);
         assert_eq!(g.nodes.len(), 4);
+        assert_eq!(g.nodes[0].display, ws.folder);
+        assert_eq!(g.nodes[0].file, "README.md");
         assert_eq!(g.edges.len(), 4);
         let relation = |file: &str| g.nodes.iter().find(|n| n.file == file).unwrap().relation;
         assert_eq!(relation("A.md"), "incoming");
@@ -325,6 +338,7 @@ mod tests {
         let mut nodes: Vec<_> = (0..=LIMIT)
             .map(|i| GraphNode {
                 file: format!("{i}.md"),
+                display: format!("{i}.md"),
                 degree: LIMIT,
                 expandable: false,
                 relation: "both",

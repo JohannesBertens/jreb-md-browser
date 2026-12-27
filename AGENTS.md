@@ -2,7 +2,7 @@
 
 ## Before every commit and push
 
-1. Inspect `git status -sb` and the diff. Preserve other work. Add a regression test for behavior changes.
+1. Record user-visible changes in [CHANGELOG.md](CHANGELOG.md), newest first. Inspect `git status -sb` and the diff. Preserve other work. Add a regression test for behavior changes.
 2. On macOS or Linux, install stable Rust via rustup, Node.js 22+ with npm, Python 3 with venv and pip, actionlint and ShellCheck. On macOS, `brew install actionlint shellcheck` supplies both linters. Run `./scripts/setup.sh` from the repository root on a fresh checkout, after dependency changes or after cleaning `target/`. On Linux, install Chromium system libraries if Playwright requests them.
 3. Stage only the intended changes, inspect `git diff --cached` and run **`./scripts/check.sh` before committing**. It checks the working tree, so keep it consistent with what you staged. Fix failures and rerun until it exits successfully.
 4. **Before pushing**, confirm the exact revision has passed the same suite. Reuse the pre-commit result only if the committed tree matches the tested files and nothing changed. After a rebase, merge, amendment or edit, rerun `./scripts/check.sh`. Report blockers or skipped checks before proceeding. Never claim an untested change passed.

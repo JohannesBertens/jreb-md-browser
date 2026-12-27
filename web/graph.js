@@ -15,7 +15,8 @@ export function open(dialog, file, encodePath) {
     filter = find('input')
   const expanded = new Set()
   let data, request, timer, drag, x, y, zoom
-  find('#graph-name').textContent = file
+  find('#graph-name').textContent = ''
+  find('#graph-name').title = file
   find('.graph-head button').onclick = () => dialog.close()
   filter.value = ''
   scope.value = 'local'
@@ -38,6 +39,7 @@ export function open(dialog, file, encodePath) {
       const next = await response.json()
       if (signal.aborted) return
       data = next
+      find('#graph-name').textContent = data.nodes[0].display
       const count = data.nodes.length - 1
       status.textContent =
         (count ? count + (count === 1 ? ' note' : ' notes') : 'No matches') +
@@ -50,12 +52,12 @@ export function open(dialog, file, encodePath) {
         list.textContent = filter.value
           ? 'Try another path.'
           : 'No connections here. Try Whole folder.'
-      data.nodes.forEach(({ file, relation, expandable }, i) => {
+      data.nodes.forEach(({ file, display, relation, expandable }, i) => {
         if (!i) return
         const row = document.createElement('div')
         const link = document.createElement('a')
         link.href = '/' + encodePath(file)
-        link.textContent = file
+        link.textContent = display
         link.title = file
         const icon = document.createElement('span')
         icon.className = relation
@@ -66,7 +68,7 @@ export function open(dialog, file, encodePath) {
           const expand = document.createElement('button')
           const active = expanded.has(file)
           expand.textContent = active ? '−' : '+'
-          expand.title = (active ? 'Collapse ' : 'Expand ') + file
+          expand.title = (active ? 'Collapse ' : 'Expand ') + display
           expand.setAttribute('aria-label', expand.title)
           expand.onclick = () => {
             if (active) expanded.delete(file)
@@ -135,7 +137,7 @@ export function open(dialog, file, encodePath) {
       p.x + p.r,
       p.y + p.r,
     ])
-    data.nodes.forEach(({ file, relation }, i) => {
+    data.nodes.forEach(({ file, display, relation }, i) => {
       const { x, y, r } = points[i]
       const a = svg('a', {
         href: '/' + encodePath(file),
@@ -145,10 +147,9 @@ export function open(dialog, file, encodePath) {
       const title = svg('title', {})
       title.textContent = file
       const text = svg('text', { x, y: y + r + 17 })
-      const name = file
-        .split('/')
-        .pop()
-        .replace(/\.(md|markdown|mdown)$/i, '')
+      const leaf = display.split('/').pop() || display
+      const name =
+        file === display ? leaf.replace(/\.(md|markdown|mdown)$/i, '') : leaf
       text.textContent = name.length > 22 ? name.slice(0, 20) + '…' : name
       a.append(title, svg('circle', { cx: x, cy: y, r }), text)
       plot.append(a)
@@ -190,7 +191,7 @@ export function open(dialog, file, encodePath) {
   buttons[2].onclick = () => scale(1.25)
   plot.onwheel = (e) => {
     e.preventDefault()
-    scale(e.deltaY > 0 ? 0.9 : 1.1)
+    if (e.deltaY) scale(e.deltaY > 0 ? 1 / 1.1 : 1.1)
   }
   plot.onpointerdown = (e) => {
     if (e.target.closest('a')) return

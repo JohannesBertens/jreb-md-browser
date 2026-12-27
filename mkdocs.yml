@@ -12,6 +12,7 @@ theme:
   sticky_navigation: true
 nav:
   - User guide: index.md
+  - Changelog: CHANGELOG.md
   - Contributing: CONTRIBUTING.md
   - Architecture: docs/Architecture.md
   - Editing proposal: docs/Editing.md

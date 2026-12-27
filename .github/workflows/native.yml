@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore: ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'PRODUCT.md', 'DESIGN.md', 'docs/**', 'mkdocs.yml', 'Formula/**', '.github/workflows/pages.yml', 'packaging/docs.sh']
+    paths-ignore: ['README.md', 'CHANGELOG.md', 'AGENTS.md', 'CONTRIBUTING.md', 'PRODUCT.md', 'DESIGN.md', 'docs/**', 'mkdocs.yml', 'Formula/**', '.github/workflows/pages.yml', 'packaging/docs.sh']
   pull_request:
-    paths-ignore: ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'PRODUCT.md', 'DESIGN.md', 'docs/**', 'mkdocs.yml', 'Formula/**', '.github/workflows/pages.yml', 'packaging/docs.sh']
+    paths-ignore: ['README.md', 'CHANGELOG.md', 'AGENTS.md', 'CONTRIBUTING.md', 'PRODUCT.md', 'DESIGN.md', 'docs/**', 'mkdocs.yml', 'Formula/**', '.github/workflows/pages.yml', 'packaging/docs.sh']
   workflow_dispatch:
 concurrency:
   group: md-explorer-${{ github.ref }}

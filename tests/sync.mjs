@@ -146,10 +146,7 @@ try {
   process.stdin.pause()
   await page.getByRole('button', { name: 'Link graph' }).click()
   await page.getByLabel('Graph scope').selectOption('folder')
-  await page
-    .locator('#graph-list')
-    .getByText('README.md', { exact: true })
-    .click()
+  await page.locator('#graph-list').getByText('notes', { exact: true }).click()
   await mirror.waitForURL(home)
   console.log('Graph synchronized')
   await Promise.all([

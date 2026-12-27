@@ -232,7 +232,8 @@ test('sticky reader controls and local graph navigation', async (t) => {
   await writeFile(join(root, 'New file.md'), '# Destination')
   await writeFile(join(root, 'Incoming.md'), '[[README]]')
   await writeFile(join(root, 'Deep.md'), '# Expanded')
-  await writeFile(join(root, 'Loose.md'), '# Loose')
+  await mkdir(join(root, 'Team', 'Loose'), { recursive: true })
+  await writeFile(join(root, 'Team', 'Loose', 'ReadMe.md'), '# Loose')
   const { server, url } = await start(root)
   t.after(() => server.close())
   const browser = await chromium.launch()
@@ -261,6 +262,18 @@ test('sticky reader controls and local graph navigation', async (t) => {
     const cx = () =>
       p.locator('.graph-plot a').nth(1).locator('circle').getAttribute('cx')
     const startX = await cx()
+    await p.locator('.graph-plot').hover()
+    for (const delta of [-100, 100]) {
+      await p.mouse.wheel(0, delta)
+      await p.waitForFunction(
+        ([start, zoomingIn]) => {
+          const circles = document.querySelectorAll('.graph-plot circle')
+          const x = Number(circles[1].getAttribute('cx'))
+          return zoomingIn ? x > start : Math.abs(x - start) < 0.01
+        },
+        [Number(startX), delta < 0],
+      )
+    }
     await p.getByLabel('Zoom in').click()
     assert.notEqual(await cx(), startX)
     await p.getByRole('button', { name: 'Fit' }).click()
@@ -278,7 +291,19 @@ test('sticky reader controls and local graph navigation', async (t) => {
     await p.getByText('5 notes', { exact: true }).waitFor()
     await p.getByLabel('Filter graph').fill('loose')
     await p.getByText('1 note', { exact: true }).waitFor()
-    assert.equal(await rows.first().textContent(), 'Loose.md')
+    assert.equal(await rows.first().textContent(), 'Team/Loose')
+    assert.equal(
+      await rows.first().getAttribute('href'),
+      '/Team/Loose/ReadMe.md',
+    )
+    assert.equal(
+      await p.locator('.graph-plot .other text').textContent(),
+      'Loose',
+    )
+    assert.equal(
+      await p.locator('#graph-name').textContent(),
+      root.split(/[\\/]/).pop(),
+    )
     await p.keyboard.press('Escape')
     await p.locator('#graph').waitFor({ state: 'hidden' })
     assert.equal(await p.evaluate(() => scrollY), 800)

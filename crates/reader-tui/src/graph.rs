@@ -68,7 +68,7 @@ impl Panel {
         }
     }
     pub fn key(&mut self, key: K, worker: &Worker) -> Action {
-        if self.editing {
+        if self.editing && !matches!(key, K::PageUp | K::PageDown) {
             match key {
                 K::Esc => {
                     self.query.filter.clear();
@@ -120,8 +120,8 @@ impl Panel {
                     self.refresh(worker);
                 }
             }
-            K::Char('+' | '=') => self.zoom = (self.zoom * 1.25).min(4.),
-            K::Char('-') => self.zoom = (self.zoom / 1.25).max(1.),
+            K::PageUp | K::Char('+' | '=') => self.zoom = (self.zoom * 1.25).min(4.),
+            K::PageDown | K::Char('-') => self.zoom = (self.zoom / 1.25).max(0.5),
             K::Char('0') => self.zoom = 1.,
             K::Down | K::Right | K::Tab if count > 0 => self.selected = self.selected % count + 1,
             K::Up | K::Left | K::BackTab if count > 0 => {
@@ -142,8 +142,8 @@ impl Panel {
     }
     pub fn mouse(&mut self, event: MouseEvent) -> Option<K> {
         match event.kind {
-            MouseEventKind::ScrollUp => Some(K::Up),
-            MouseEventKind::ScrollDown => Some(K::Down),
+            MouseEventKind::ScrollUp => Some(K::PageUp),
+            MouseEventKind::ScrollDown => Some(K::PageDown),
             MouseEventKind::Down(MouseButton::Left) => {
                 let &(_, id) = self
                     .targets
@@ -173,8 +173,11 @@ impl Panel {
         frame.render_widget(
             Line::styled(
                 format!(
-                    " [Close]  Link graph · {scope} · {}",
-                    clean(&self.query.file)
+                    " [Close]  Link graph · {:.0}% · {scope} · {}",
+                    self.zoom * 100.,
+                    self.data
+                        .as_ref()
+                        .map_or_else(String::new, |g| clean(&g.nodes[0].display))
                 ),
                 accent().bold(),
             ),
@@ -203,18 +206,25 @@ impl Panel {
         let n = &g.nodes[self.selected];
         frame.render_widget(
             Line::styled(
-                format!(" {} · {} · {} links", clean(&n.file), n.relation, n.degree),
+                format!(
+                    " {} · {} · {} links",
+                    clean(&n.display),
+                    n.relation,
+                    n.degree
+                ),
                 accent(),
             ),
             row(h - 2),
         );
         let list = if w >= 66 { (w / 3).min(42) } else { 0 };
         let chart = Rect::new(0, 2, w - list, h - 4);
-        let (cx, cy) = if self.zoom > 1. { (n.x, n.y) } else { (0., 0.) };
+        // Keep the selection stationary when zooming in. Zoom out around the root.
+        let shift = (self.zoom - 1.).max(0.);
+        let (cx, cy) = (n.x * shift, n.y * shift);
         let points: Vec<_> = g
             .nodes
             .iter()
-            .map(|n| ((n.x - cx) * self.zoom, (n.y - cy) * self.zoom))
+            .map(|n| (n.x * self.zoom - cx, n.y * self.zoom - cy))
             .collect();
         let color = if std::env::var_os("NO_COLOR").is_some() {
             Color::Reset
@@ -252,7 +262,7 @@ impl Panel {
             }
             let x = ((x / 2.5 + 0.5) * f64::from(chart.width - 1)).round() as u16;
             let y = chart.y + ((y / 2.5 + 0.5) * f64::from(chart.height - 1)).round() as u16;
-            let name = clean(basename(&g.nodes[i].file));
+            let name = clean(basename(&g.nodes[i].display));
             let label = format!("{} {}", if i == 0 { "◎" } else { "●" }, name);
             let width = (label.width().min(22) as u16).min(chart.width);
             let mut rect = Rect::new(
@@ -311,7 +321,7 @@ impl Panel {
                     Style::default()
                 };
                 frame.render_widget(
-                    Line::styled(format!("{mark}{arrow} {}", clean(&node.file)), style),
+                    Line::styled(format!("{mark}{arrow} {}", clean(&node.display)), style),
                     rect,
                 );
                 self.targets.push((rect, j));

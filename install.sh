@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the latest GitHub release or a specific tag, e.g. sh install.sh v0.5.0
+# Install the latest GitHub release or a specific tag, e.g. sh install.sh v0.6.0
 set -eu
 
 install_reader() (
@@ -20,7 +20,7 @@ install_reader() (
         base=$base/latest/download
     else
         printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
-            { echo "Expected a release tag such as v0.5.0" >&2; exit 1; }
+            { echo "Expected a release tag such as v0.6.0" >&2; exit 1; }
         base=$base/download/$tag
     fi
     bin=${MD_EXPLORER_INSTALL_DIR:-"$HOME/.local/bin"}
