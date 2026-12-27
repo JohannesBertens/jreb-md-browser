@@ -6,13 +6,28 @@ The [architecture guide](docs/Architecture.md) shows how `reader-core` supplies 
 
 ## Getting started
 
-Build the full reader from this checkout with current stable Rust and Node.js 22 or newer.
+### Install a prebuilt reader
+
+Download the archive for your computer from [GitHub Releases](https://github.com/JohannesBertens/jreb-md-browser/releases/latest). Choose `darwin-arm64` for Apple silicon, `darwin-x64` for Intel Macs, `linux-x64-gnu` for x64 Linux with glibc or `win32-x64` for Windows. Compare its SHA-256 with the entry in `SHA256SUMS`, extract it and place `md-explorer` (Windows uses `md-explorer.exe`) on your PATH. The binary includes both readers and needs neither Node.js nor Cargo.
+
+On macOS or x64 Linux you can also use Homebrew.
 
 ```sh
-npm ci
-cargo build --release --locked -p md-explorer
-export PATH="$PWD/target/release:$PATH"
+brew tap JohannesBertens/md-explorer https://github.com/JohannesBertens/jreb-md-browser
+brew install JohannesBertens/md-explorer/md-explorer
 ```
+
+With Node.js 22 or newer and npm 11 you can run the GitHub launcher in any folder. It uses prebuilt GitHub Release packages, with no compilation or install scripts.
+
+```sh
+npx --yes github:JohannesBertens/jreb-md-browser#v0.3.0
+```
+
+If Git fetching is unavailable, use `npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.3.0`. Keep optional dependencies enabled. Add `tui` for terminal mode or `--no-open` to print the local URL.
+
+After [npm publication](docs/Releasing.md), the registry equivalents are `npx jreb-md-browser` and `npm install -g jreb-md-browser`.
+
+### Usage
 
 Change into any folder of Markdown files and run one of these commands.
 
@@ -23,13 +38,6 @@ Change into any folder of Markdown files and run one of these commands.
 | `md-explorer tui` | Interactive terminal reader |
 
 The executable embeds the browser assets. Copy it to a directory on your PATH to use it without Node or the checkout. Press **Ctrl+C** to stop the server.
-
-For a **terminal-only** executable, Rust alone is enough. Run the following in the repository. This smaller build opens the terminal by default and has no HTTP server.
-
-```sh
-cargo build --release --locked -p md-explorer --no-default-features --target-dir target/tui-only
-target/tui-only/release/md-explorer
-```
 
 ### Terminal controls
 
@@ -51,18 +59,6 @@ In mouse-enabled terminals, including Herdr, click folders to expand or collapse
 On narrow terminals Tab switches between full-width panes. Headings, links, lists, tables and inline code use terminal styling. Mermaid diagrams use Unicode lines, arrows, and charts. Some details differ from the browser, including simplified C4 relationships and pie slices shown as proportional bars. If a diagram cannot render, its source stays readable. Try the [sample diagram](#example-diagram).
 
 The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG previews using colored half blocks. It shows a caption for remote or unsupported images. No remote images are fetched. Set `NO_COLOR=1` for monochrome shading. Browser handoff starts a loopback server that lasts until you quit.
-
-### GitHub and npm
-
-The GitHub shortcut still serves the Node browser while the native packages await publication. Use Node.js 22 or newer with npm 11.
-
-```sh
-npx --yes github:JohannesBertens/jreb-md-browser
-```
-
-If npm reports a GitFetcher error, use the [GitHub archive](https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/main) directly with `npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/main`. Add `--no-open` to skip launching a browser.
-
-After registry publication, `npx jreb-md-browser` and `npx jreb-md-browser tui` will invoke the native command through the package’s single bin, `md-explorer`.
 
 ## Reading files
 
@@ -90,7 +86,7 @@ flowchart LR
 
 Press `/` to focus the file finder. Type a filename or part of its path. Use the arrow keys to select a result, Enter to open it and Escape to return. **Contents** searches the text of the documents and shows up to 200 matches with excerpts. Use your browser’s Find shortcut within the current page.
 
-**On this page** lists the headings of longer documents. Select a heading to get a bookmarkable URL. Expand **Backlinks** at the bottom of a page to see where other files link to it. The first content search or backlink request builds an in-memory index. Further requests check for changes. No index files are written.
+**On this page** lists the headings of longer documents. Select a heading to get a bookmarkable URL. Expand **Backlinks** at the bottom of a page to see where other files link to it. Select a content result to jump to the match. The reader reports skipped documents, including invalid UTF-8 and Markdown over 32 MiB. The first content search or backlink request builds an in-memory index. Further requests check for changes. No index files are written.
 
 ## Reading notes
 
@@ -117,14 +113,28 @@ For a trusted network, add `--lan` to bind to 0.0.0.0 and print IPv4 URLs. Anyon
 
 ## Development
 
-After `npm ci`, run `npm start` for the Node baseline. Use the same portable Playwright tests with each server.
+Build from a checkout with current stable Rust and Node.js 22 or newer.
+
+```sh
+npm ci
+cargo build --release --locked -p md-explorer
+export PATH="$PWD/target/release:$PATH"
+```
+
+For a **terminal-only** executable, Rust alone is enough. Run the following in the repository. This smaller build opens the terminal by default and has no HTTP server.
+
+```sh
+cargo build --release --locked -p md-explorer --no-default-features --target-dir target/tui-only
+target/tui-only/release/md-explorer
+```
+
+After `npm ci`, run `npm start` to build and launch the native reader. Browser tests use the release executable by default. Set `MD_BINARY` to test another build.
 
 ```sh
 cargo test --locked --workspace
-cargo build --locked -p md-explorer
+cargo build --release --locked -p md-explorer
 npx playwright install chromium
 npm test
-npm run test:native
 ```
 
 On Linux, install `pexpect` and `pyte` in a Python virtual environment. With both release builds above available, run the terminal and packaging checks.

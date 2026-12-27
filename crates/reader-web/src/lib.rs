@@ -21,7 +21,7 @@ fn asset(path: &str) -> Option<(&'static str, &'static [u8])> {
         "style.css" => ("text/css", include_bytes!("../../../web/style.css")),
         "syntax.css" => (
             "text/css",
-            include_bytes!("../../../node_modules/highlight.js/styles/github.css"),
+            include_bytes!("../../../node_modules/@highlightjs/cdn-assets/styles/github.min.css"),
         ),
         "highlight.js" => (
             "text/javascript",
@@ -59,10 +59,11 @@ fn response(data: impl Into<Body>, mime: &str) -> Response {
 fn json_response(data: Value) -> Response {
     response(data.to_string(), "application/json")
 }
-fn route(ws: &Workspace, uri: &str, legacy: bool) -> Option<Response> {
+fn route(ws: &Workspace, uri: &str) -> Option<Response> {
     let (raw, params) = uri.split_once('?').unwrap_or((uri, ""));
     let path = decode(raw.strip_prefix('/')?)?;
-    if let Some(api) = path.strip_prefix("~/") {
+    if raw.starts_with("/~/") {
+        let api = &path[2..];
         if let Some((mime, data)) = asset(api) {
             return Some(response(data, mime));
         }
@@ -78,8 +79,23 @@ fn route(ws: &Workspace, uri: &str, legacy: bool) -> Option<Response> {
             return Some(json_response(result));
         }
         if let Some(file) = route.strip_prefix("page/") {
-            let doc = ws.read(file).ok()?;
-            let html = render(&doc);
+            let doc = match ws.read(file) {
+                Ok(doc) => doc,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+                Err(e) => {
+                    let mut res = response(e.to_string(), "text/plain; charset=utf-8");
+                    *res.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+                    return Some(res);
+                }
+            };
+            let hit = params.strip_prefix("hit=").and_then(|v| {
+                let mut parts = v.split('-');
+                let revision = parts.next()?.parse::<u64>().ok()?;
+                let start = parts.next()?.parse().ok()?;
+                let end = parts.next()?.parse().ok()?;
+                (revision == doc.revision && start < end).then_some(start..end)
+            });
+            let html = render(&doc, hit);
             return Some(json_response(if v2 {
                 json!({"revision":doc.revision,"outline":doc.outline,"html":html})
             } else {
@@ -118,17 +134,9 @@ fn route(ws: &Workspace, uri: &str, legacy: bool) -> Option<Response> {
                 )
             }));
         }
-        return None;
     }
     if path.is_empty() || is_note(&path) {
-        let mut page = HTML.replace(
-            "<head>",
-            "<head><script defer src=\"/~/highlight.js\"></script>",
-        );
-        if !legacy {
-            page = page.replace("<html lang=\"en\">", "<html lang=\"en\" data-api=\"v2\">")
-        }
-        return Some(response(page, "text/html; charset=utf-8"));
+        return Some(response(HTML, "text/html; charset=utf-8"));
     }
     let (file, mime) = ws.asset(&path).ok()?;
     let stream = ReaderStream::new(tokio::fs::File::from_std(file));
@@ -137,7 +145,6 @@ fn route(ws: &Workspace, uri: &str, legacy: bool) -> Option<Response> {
 struct Site {
     ws: Arc<Workspace>,
     hosts: Vec<String>,
-    legacy: bool,
 }
 fn error(status: StatusCode) -> Response {
     let mut res = response(status.canonical_reason().unwrap_or("Error"), "text/plain");
@@ -155,7 +162,7 @@ async fn respond(State(site): State<Arc<Site>>, req: Request) -> Response {
         });
     let mut reply = if valid {
         let uri = req.uri().to_string();
-        tokio::task::spawn_blocking(move || route(&site.ws, &uri, site.legacy))
+        tokio::task::spawn_blocking(move || route(&site.ws, &uri))
             .await
             .map(|page| page.unwrap_or_else(|| error(StatusCode::NOT_FOUND)))
             .unwrap_or_else(|_| error(StatusCode::INTERNAL_SERVER_ERROR))
@@ -204,11 +211,7 @@ impl Service {
             }
         }
         let urls = hosts.iter().map(|h| format!("http://{h}/")).collect();
-        let site = Arc::new(Site {
-            ws,
-            hosts,
-            legacy: std::env::var_os("MD_EXPLORER_LEGACY").is_some(),
-        });
+        let site = Arc::new(Site { ws, hosts });
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
             .max_blocking_threads(8)

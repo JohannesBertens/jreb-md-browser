@@ -187,4 +187,18 @@ with tempfile.TemporaryDirectory() as d:
     s.key("\x06across", "Search contents")
     s.p.send("\033")
     s.close()
-print("PTY navigation, resize, filtering, shutdown and cancellation passed")
+
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "README.md").write_text("# Images\n\n![[icon.svg]]")
+    for folder in ("one", "two"):
+        Path(d, folder).mkdir()
+        Path(d, folder, "icon.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12"/></svg>'
+        )
+    s = Session(d)
+    s.wait("[choose]")
+    s.key("]\r", "one/icon.svg")
+    s.key("\r", "█")
+    s.key("\x7f", "[choose]")
+    s.close()
+print("PTY navigation, images, resize, filtering, shutdown and cancellation passed")

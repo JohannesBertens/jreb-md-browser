@@ -3,14 +3,10 @@ import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 export async function start(root) {
-  const engine = process.env.MD_TEST_ENGINE ?? 'node'
-  if (engine === 'node') return (await import('../server.js')).start(root)
-  const env = { ...process.env }
-  if (engine === 'legacy') env.MD_EXPLORER_LEGACY = '1'
   const child = spawn(
-    resolve(process.env.MD_BINARY ?? 'target/debug/md-explorer'),
+    resolve(process.env.MD_BINARY ?? 'target/release/md-explorer'),
     ['web', '--no-open'],
-    { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] },
+    { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] },
   )
   const server = {
     pid: child.pid,

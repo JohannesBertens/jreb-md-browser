@@ -1,5 +1,5 @@
 import { test } from 'node:test'
-import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { request } from 'node:http'
@@ -31,20 +31,18 @@ test('wire compatibility and shared navigation fixture', async (t) => {
   const refs = await json('~/search?backlinks=' + expected.target)
   assert.equal(refs.length, 1)
   assert.equal(refs[0].file, expected.initial)
-  if (process.env.MD_TEST_ENGINE === 'rust') {
-    const index = await json('~/v2/index')
-    assert.equal(index.initial, expected.initial)
-    const doc = await json('~/v2/page/' + expected.target)
-    assert.equal(index.revision, doc.revision)
-    assert.deepEqual(
-      doc.outline.map((h) => h.id),
-      expected.headings,
-    )
-    assert.equal(
-      (await json('~/v2/files?q=guide')).results[0].file,
-      expected.target,
-    )
-  }
+  const index = await json('~/v2/index')
+  assert.equal(index.initial, expected.initial)
+  const doc = await json('~/v2/page/' + expected.target)
+  assert.equal(index.revision, doc.revision)
+  assert.deepEqual(
+    doc.outline.map((h) => h.id),
+    expected.headings,
+  )
+  assert.equal(
+    (await json('~/v2/files?q=guide')).results[0].file,
+    expected.target,
+  )
   const b = await chromium.launch()
   t.after(() => b.close())
   const p = await b.newPage()
@@ -72,36 +70,67 @@ test('content cap, encoded paths and image response policy', async (t) => {
   assert.equal(res.status, 200)
   const hits = await (await fetch(url + '~/search?q=match')).json()
   assert.equal(hits.length, 200)
-  if (process.env.MD_TEST_ENGINE === 'rust') {
-    const v2 = await (await fetch(url + '~/v2/search?q=match')).json()
-    assert.ok(v2.truncated)
-    assert.equal(v2.results.length, 200)
-  }
+  const v2 = await (await fetch(url + '~/v2/search?q=match')).json()
+  assert.ok(v2.truncated)
+  assert.equal(v2.results.length, 200)
 })
 
-test(
-  'file search drops stale replies and preserves early keyboard input',
-  { skip: process.env.MD_TEST_ENGINE !== 'rust' },
-  async (t) => {
-    const { server, url } = await start(resolve('fixtures'))
-    t.after(() => server.close())
-    const b = await chromium.launch()
-    t.after(() => b.close())
-    const page = await b.newPage()
-    await page.goto(url)
-    await page.locator('article h1').waitFor()
-    const input = page.getByRole('searchbox')
-    await page.route('**/v2/files?*', async (route) => {
-      const response = await route.fetch()
-      await new Promise((resolve) => setTimeout(resolve, 150))
-      await route.fulfill({ response })
-    })
-    const first = page.waitForRequest('**/v2/files?q=readme')
-    await input.fill('readme')
-    await first
-    await input.fill('guide')
-    await input.press('Enter')
-    await page.waitForURL('**/notes/Guide.md')
-    await page.locator('article h1').waitFor()
-  },
-)
+test('file search drops stale replies and preserves early keyboard input', async (t) => {
+  const { server, url } = await start(resolve('fixtures'))
+  t.after(() => server.close())
+  const b = await chromium.launch()
+  t.after(() => b.close())
+  const page = await b.newPage()
+  await page.goto(url)
+  await page.locator('article h1').waitFor()
+  const input = page.getByRole('searchbox')
+  await page.route('**/v2/files?*', async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await route.fulfill({ response })
+  })
+  const first = page.waitForRequest('**/v2/files?q=readme')
+  await input.fill('readme')
+  await first
+  await input.fill('guide')
+  await input.press('Enter')
+  await page.waitForURL('**/notes/Guide.md')
+  await page.locator('article h1').waitFor()
+})
+
+test('navigate to a specific match in a tilde folder and report skipped notes', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'hits-'))
+  await mkdir(join(root, '~'))
+  await writeFile(join(root, 'README.md'), '[Notes](~/notes.md)')
+  await writeFile(join(root, 'bad.md'), Buffer.from([255]))
+  await writeFile(
+    join(root, '~/notes.md'),
+    'First café\n\n' +
+      'Paragraph.\n\n'.repeat(65) +
+      '> [!NOTE]- Hidden\n> Second café',
+  )
+  const { server, url } = await start(root)
+  const browser = await chromium.launch()
+  t.after(async () => {
+    await browser.close()
+    await server.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  const page = await browser.newPage()
+  await page.goto(url)
+  await page.locator('article a').click()
+  await page.locator('article p').first().waitFor()
+  assert.equal((await fetch(url + '~/notes.md')).status, 200)
+  assert.equal((await fetch(url + '~/v2/page/bad.md')).status, 422)
+  await page.locator('label').filter({ hasText: 'Contents' }).click()
+  await page.getByRole('searchbox').fill('café')
+  await page.locator('#results a').nth(1).waitFor()
+  assert.match(
+    await page.locator('#results [role=status]').innerText(),
+    /bad.md/,
+  )
+  await page.locator('#results a').nth(1).click()
+  await page.locator('details[open] mark').waitFor()
+  assert.equal(await page.locator('mark').innerText(), 'café')
+  await page.waitForFunction(() => scrollY > 0)
+})

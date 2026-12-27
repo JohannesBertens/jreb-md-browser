@@ -630,10 +630,14 @@ impl Builder<'_> {
                 self.boundary(p);
                 self.anchor(id)
             }
-            Footnote(id) => {
+            Footnote(id, number) => {
                 self.block(p);
                 self.anchor(&format!("footnote-{id}"));
-                self.local(format!("footnote-ref-{id}"), format!("[{id}] ↩"), p);
+                if let Some(number) = number {
+                    self.local(format!("footnote-ref-{id}"), format!("[{number}] ↩"), p);
+                } else {
+                    self.words(&format!("[{id}] "), accent(), p)
+                }
                 self.children(n, style)
             }
             FootRef(id, number, _) => {

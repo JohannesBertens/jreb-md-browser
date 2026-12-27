@@ -1,4 +1,4 @@
-use crate::{Catalog, Destination, Kind, Node, Stamp, Workspace};
+use crate::{Destination, Kind, Node, Stamp, Workspace};
 use serde::Serialize;
 use std::{collections::HashMap, io, ops::Range, sync::Arc};
 
@@ -15,13 +15,14 @@ pub struct Results {
     pub revision: u64,
     pub results: Vec<Hit>,
     pub truncated: bool,
+    pub skipped: Vec<String>,
 }
 #[derive(Default)]
 struct Projection {
     text: String,
     folded: String,
     spans: Vec<(Range<usize>, Range<usize>, Range<usize>)>,
-    links: HashMap<String, (usize, Range<usize>)>,
+    links: Vec<(String, bool, usize, Range<usize>)>,
 }
 impl Projection {
     fn push(&mut self, s: &str, span: Range<usize>) {
@@ -58,12 +59,9 @@ impl Projection {
         match &n.kind {
             Text(s) | Code(s) => self.push(s, r.clone()),
             Break(false) => self.push(" ", r.clone()),
-            Ref(link) => {
-                if let Destination::Local { file, .. } = &link.dest {
-                    self.links
-                        .entry(file.clone())
-                        .or_insert((self.text.len(), r.clone()));
-                }
+            Ref(link) if !link.image && !matches!(link.dest, Destination::External(_)) => {
+                self.links
+                    .push((link.raw.clone(), link.wiki, self.text.len(), r.clone()));
             }
             Properties(p) => {
                 for (k, v) in p {
@@ -123,7 +121,8 @@ impl Projection {
 }
 #[derive(Default)]
 pub(crate) struct Index {
-    catalog: Option<Arc<Catalog>>,
+    revision: u64,
+    skipped: Vec<String>,
     entries: HashMap<String, (Stamp, Arc<Projection>)>,
 }
 impl Workspace {
@@ -142,6 +141,7 @@ impl Workspace {
             revision,
             results: vec![],
             truncated: false,
+            skipped: vec![],
         };
         let q = query.trim().to_lowercase();
         if backlinks.map_or(q.is_empty(), |f| !catalog.contains(f)) {
@@ -149,11 +149,8 @@ impl Workspace {
         }
         let mut index = self.index.lock().unwrap();
         let interrupted = || io::Error::new(io::ErrorKind::Interrupted, "Search superseded");
-        if index.catalog.as_ref().map(|c| c.revision) != Some(revision) {
-            let reuse = index.catalog.as_ref().is_some_and(|c| {
-                c.stamps.len() == catalog.stamps.len()
-                    && c.stamps.keys().all(|k| catalog.contains(k))
-            });
+        if index.revision != revision || !index.skipped.is_empty() {
+            let mut skipped = vec![];
             let mut entries = HashMap::new();
             // A single producer bounds disk work. Readers can still open documents concurrently.
             for file in &catalog.files {
@@ -161,8 +158,7 @@ impl Workspace {
                     return Err(interrupted());
                 }
                 let stamp = catalog.stamps[file];
-                if reuse
-                    && let Some((old, p)) = index.entries.get(file)
+                if let Some((old, p)) = index.entries.get(file)
                     && *old == stamp
                 {
                     entries.insert(file.clone(), (stamp, p.clone()));
@@ -172,16 +168,20 @@ impl Workspace {
                     let mut p = Projection::default();
                     p.visit(&doc.root);
                     entries.insert(file.clone(), (stamp, Arc::new(p)));
+                } else {
+                    skipped.push(file.clone());
                 }
             }
             if self.catalog().revision != revision || cancel() {
                 return Err(interrupted());
             }
             *index = Index {
-                catalog: Some(catalog.clone()),
+                revision,
+                skipped,
                 entries,
             };
         }
+        out.skipped.clone_from(&index.skipped);
         for file in &catalog.files {
             if cancel() {
                 return Err(interrupted());
@@ -198,7 +198,9 @@ impl Workspace {
             };
             if let Some(target) = backlinks {
                 if file != target
-                    && let Some((offset, r)) = p.links.get(target)
+                    && let Some((_, _, offset, r)) = p.links.iter().find(|(raw, wiki, ..)| {
+                        matches!(catalog.resolve(file, raw, *wiki, false), Destination::Local { file, .. } if file == target)
+                    })
                 {
                     out.results.push(hit(*offset..*offset, r.start, r.end))
                 }
@@ -215,5 +217,32 @@ impl Workspace {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn membership_changes_reuse_text_and_retarget_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("notes")).unwrap();
+        fs::write(root.join("notes/start.md"), "[[Guide]]").unwrap();
+        fs::write(root.join("Guide.md"), "").unwrap();
+        let ws = Workspace::open(root).unwrap();
+        let count = |file| ws.search("", Some(file)).unwrap().results.len();
+        assert_eq!(count("Guide.md"), 1);
+        let text = || ws.index.lock().unwrap().entries["notes/start.md"].1.clone();
+        let before = text();
+        fs::write(root.join("notes/guide.md"), "").unwrap();
+        assert_eq!(count("notes/guide.md"), 1);
+        assert_eq!(count("Guide.md"), 0);
+        assert!(Arc::ptr_eq(&before, &text()));
+        fs::rename(root.join("notes/guide.md"), root.join("notes/other.md")).unwrap();
+        assert_eq!(count("Guide.md"), 1);
+        assert!(Arc::ptr_eq(&before, &text()));
     }
 }

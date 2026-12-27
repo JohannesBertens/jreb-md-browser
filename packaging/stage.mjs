@@ -3,9 +3,16 @@ import { execFileSync } from 'node:child_process'
 import { binary, target, targets } from './platform.js'
 import { join, resolve } from 'node:path'
 
-const { name, version, repository, description, engines, bin } = JSON.parse(
-  await readFile('package.json'),
-)
+const {
+  name,
+  version,
+  repository,
+  description,
+  engines,
+  bin,
+  files,
+  optionalDependencies: github,
+} = JSON.parse(await readFile('package.json'))
 const platform = target()
 if (!targets.includes(platform)) throw Error('Unsupported target: ' + platform)
 const [os, cpu] = platform.split('-')
@@ -18,6 +25,10 @@ if (
 const optionalDependencies = Object.fromEntries(
   targets.map((t) => [name + '-' + t, version]),
 )
+for (const pkg of Object.keys(optionalDependencies)) {
+  const url = `https://github.com/${repository.slice('github:'.length)}/releases/download/v${version}/${pkg}-${version}.tgz`
+  if (github[pkg] !== url) throw Error('Update the release URL for ' + pkg)
+}
 async function stage(dir, metadata) {
   await mkdir(dir, { recursive: true })
   await writeFile(
@@ -39,7 +50,7 @@ await stage('dist/native', {
 await copyFile(source, join('dist/native', binary))
 await chmod(join('dist/native', binary), 0o755)
 const packages = [
-  'highlight.js',
+  '@highlightjs/cdn-assets',
   'mermaid',
   'dompurify',
   '@fontsource-variable/source-serif-4',
@@ -57,8 +68,8 @@ await stage('dist/launcher', {
   bin,
   type: 'module',
   optionalDependencies,
-  files: ['cli.js', 'platform.js'],
+  files,
 })
-await copyFile('packaging/launcher.js', 'dist/launcher/cli.js')
-await copyFile('packaging/platform.js', 'dist/launcher/platform.js')
+await mkdir('dist/launcher/packaging', { recursive: true })
+for (const path of files) await copyFile(path, join('dist/launcher', path))
 await copyFile('README.md', 'dist/launcher/README.md')

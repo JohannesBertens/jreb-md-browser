@@ -19,6 +19,9 @@ pub fn encode(s: &str) -> String {
         .remove(b'_')
         .remove(b'~')
         .remove(b'/');
+    if let Some(rest) = s.strip_prefix("~/") {
+        return format!("%7E/{}", utf8_percent_encode(rest, PATH));
+    }
     utf8_percent_encode(s, PATH).to_string()
 }
 pub fn decode(s: &str) -> Option<String> {
@@ -186,7 +189,6 @@ impl Catalog {
                 Missing
             };
         }
-        let mut fallback = None;
         let mut targets = vec![(rel, false)];
         if !name.starts_with('/') {
             if let Some(root) = normalize("", &name) {
@@ -215,18 +217,13 @@ impl Catalog {
                     matches.push(path.clone())
                 }
             }
-            if !exact.is_empty() {
-                fallback = Some(exact);
-                break;
-            }
-            if fallback.is_none() && !matches.is_empty() {
-                fallback = Some(matches)
+            let mut paths = if exact.is_empty() { matches } else { exact };
+            match paths.len() {
+                0 => continue,
+                1 => return destination(paths.pop().unwrap()),
+                _ => return Choices(paths, fragment),
             }
         }
-        match fallback {
-            Some(mut paths) if paths.len() == 1 => destination(paths.pop().unwrap()),
-            Some(paths) => Choices(paths, fragment),
-            None => Missing,
-        }
+        Missing
     }
 }

@@ -35,7 +35,7 @@ pub enum Kind {
     Description,
     Anchor(String),
     Ref(Reference),
-    Footnote(String),
+    Footnote(String, Option<usize>),
     FootRef(String, usize, usize),
     Properties(Vec<(String, String)>),
     Callout {

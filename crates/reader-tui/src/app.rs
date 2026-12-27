@@ -245,8 +245,11 @@ impl App {
             }
             dirty = true;
             self.status.clear();
+            let changed = reply.catalog.revision != self.catalog.revision;
             self.catalog = reply.catalog;
-            self.build_tree();
+            if changed && !matches!(reply.result, Ok(Answer::Page(Some(_)))) {
+                self.build_tree();
+            }
             match reply.result {
                 Err(e) => {
                     self.pending = None;
@@ -323,6 +326,15 @@ impl App {
                         .collect();
                     if results.truncated {
                         self.status = "First 200 matches".into()
+                    }
+                    if let Some(first) = results.skipped.first() {
+                        if results.truncated {
+                            self.status.push_str(" · ")
+                        }
+                        self.status.push_str(&format!(
+                            "Skipped {} unreadable · {first}",
+                            results.skipped.len()
+                        ));
                     }
                 }
             }
@@ -421,7 +433,12 @@ impl App {
                         .collect()
                 }
                 Destination::External(url)
-                    if url.starts_with("https://") || url.starts_with("http://") =>
+                    if url.split_once(':').is_some_and(|(scheme, _)| {
+                        matches!(
+                            scheme.to_ascii_lowercase().as_str(),
+                            "http" | "https" | "mailto"
+                        )
+                    }) =>
                 {
                     if !url.chars().any(char::is_control) && open::that_detached(&url).is_ok() {
                         self.status = "Opened external URL".into()
@@ -429,7 +446,7 @@ impl App {
                         self.status = "Cannot open URL".into()
                     }
                 }
-                Destination::Asset(path) => self.status = format!("Image: {path}"),
+                Destination::Asset(path) => self.load(Position::at(path, String::new()), true),
                 _ => self.status = "Unsupported destination".into(),
             },
         }

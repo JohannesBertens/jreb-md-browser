@@ -12,7 +12,7 @@ People reading Markdown stored on their computer. Project documentation and pers
 
 ## Stack
 
-The Rust executable `md-explorer` connects `reader-core` to two interfaces. `reader-web` serves the Paperback UI with Axum and embedded HTML, CSS and JavaScript. `reader-tui` uses Ratatui and Crossterm. The terminal-only build omits the HTTP service. Node.js supplies web build dependencies, the GitHub browser fallback, browser tests and npm packaging.
+The Rust executable `md-explorer` connects `reader-core` to two interfaces. `reader-web` serves the Paperback UI with Axum and embedded HTML, CSS and JavaScript. `reader-tui` uses Ratatui and Crossterm. The terminal-only build omits the HTTP service. Node.js supplies web build dependencies, the GitHub and npm launchers, browser tests and npm packaging.
 
 ## Product purpose
 

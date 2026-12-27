@@ -40,7 +40,7 @@ The executable owns an `Arc<Workspace>`. In the full build it also passes a call
 
 ### Search and refresh
 
-Filename search uses the catalog. Content search and backlinks use a lazy in-memory index of document text, source ranges and resolved outbound links. A search refreshes the catalog first. If membership stays the same, unchanged entries can be reused. Adding or removing a path can change wiki resolution elsewhere, so membership changes trigger a rebuild.
+Filename search uses the catalog. Content search and backlinks use a lazy in-memory index of document text, source ranges and original link targets. A search refreshes the catalog first. Unchanged files keep their indexed text across additions, moves and deletions. Backlink queries resolve stored targets against the latest catalog. Search results list files skipped because of read or parse errors.
 
 A single producer builds the index. It checks for cancellation between files and discards a superseded revision. Memory use grows with indexed text. No index or settings file is written into the folder. Refresh the browser or press `r` in the terminal to reload changes.
 
@@ -58,7 +58,7 @@ Axum runs on a separate Tokio runtime with blocking filesystem work off the requ
 
 The browser code in `web/` sanitizes HTML with DOMPurify, highlights code with Highlight.js and renders Mermaid as SVG. It owns the Paperback layout, browser history, fragment scrolling, focus and responsive index. Browser assets are bundled into the full binary. Remote image URLs can still contact external hosts.
 
-Setting `MD_EXPLORER_LEGACY=1` makes the native frontend use the earlier API response shapes. The root Node.js program is a separate compatibility implementation used by GitHub installs and comparison tests. It has its own parser and index. The native executable runs without Node.js.
+The browser uses the v2 API. Earlier HTTP response shapes remain available under `/~/`. A leading `~/` in a file path is encoded as `%7E/` to keep it separate from API routes. Search results carry a revision and byte range. The server marks the selected text only when the revision still matches.
 
 ## Terminal reader
 
@@ -74,10 +74,10 @@ Local images pass through the same workspace access checks as browser assets. Th
 
 ## Testing and distribution
 
-Run the [development checks](../README.md#development) after changing the shared library. The [fixture folder](../fixtures/README.md) exercises duplicate headings, links, search ranges, properties and diagrams. Playwright checks the Node browser and both native API modes. The pseudo-terminal tests exercise both builds, including navigation, selection, clipboard output, resizing and shutdown.
+Run the [development checks](../README.md#development) after changing the shared library. The [fixture folder](../fixtures/README.md) exercises duplicate headings, links, search ranges, properties and diagrams. Playwright checks the native browser. HTTP tests cover both API versions. The pseudo-terminal tests exercise both builds, including navigation, selection, clipboard output, resizing and shutdown.
 
-On a local Linux x64 release build, 20 synthetic documents took 69 ms to open through the first page response and 3 ms for the first search. For 2,000 files the corresponding times were 99 ms and 66 ms. Repeat search took 16 ms and server RSS after indexing was 18 MiB for the larger set. These are single runs. Reproduce with `MD_TEST_ENGINE=rust MD_BINARY=target/release/md-explorer node tests/benchmark.mjs 2000` on Linux.
+On a local Linux x64 release build, 20 synthetic documents took 69 ms to open through the first page response and 3 ms for the first search. For 2,000 files the corresponding times were 99 ms and 66 ms. Repeat search took 16 ms and server RSS after indexing was 18 MiB for the larger set. These are single runs. Reproduce with `node tests/benchmark.mjs 2000` on Linux.
 
 The [CI workflow](https://github.com/JohannesBertens/jreb-md-browser/blob/main/.github/workflows/native.yml) builds full and terminal-only binaries for Linux x64 with glibc, macOS on Intel and Apple silicon, and Windows x64. Pseudo-terminal tests run on Linux and macOS.
 
-`npm run stage` creates the platform package in `dist/native` and the matching launcher in `dist/launcher`. The launcher selects an exact-version package for the platform. Registry publication remains a separate release step. Publish and verify the platform packages first, then the staged launcher. The root package serves the GitHub browser fallback.
+`npm run stage` creates the platform package in `dist/native` and the matching launcher in `dist/launcher`. The launcher selects an exact-version package for the platform. Registry publication remains a separate release step. Publish and verify the platform packages first, then the staged launcher. The GitHub launcher selects release tarballs by URL. The npm launcher uses the same files and exact registry versions. See [Releasing](Releasing.md) for checksums, Homebrew and npm setup.

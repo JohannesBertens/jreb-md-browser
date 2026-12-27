@@ -106,14 +106,18 @@ fn start(tag: Tag) -> Kind {
         Tag::TableHead => Head,
         Tag::TableRow => Row,
         Tag::TableCell => Cell,
-        Tag::FootnoteDefinition(s) => Footnote(s.to_string()),
+        Tag::FootnoteDefinition(s) => Footnote(s.to_string(), None),
         Tag::Link {
             link_type,
             dest_url,
             title,
             ..
         } => Ref(Reference::new(
-            dest_url.into_string(),
+            if link_type == LinkType::Email {
+                format!("mailto:{dest_url}")
+            } else {
+                dest_url.into_string()
+            },
             title.into_string(),
             matches!(link_type, LinkType::WikiLink { .. }),
             false,
@@ -426,5 +430,11 @@ pub(crate) fn parse(source: &str) -> io::Result<(Node, Vec<Heading>)> {
     while b.stack.len() > 1 {
         b.close()
     }
-    Ok((b.stack.pop().unwrap(), b.outline))
+    let mut root = b.stack.pop().unwrap();
+    for child in &mut root.children {
+        if let Kind::Footnote(id, number) = &mut child.kind {
+            *number = b.notes.get(id).map(|entry| entry.0);
+        }
+    }
+    Ok((root, b.outline))
 }

@@ -1,25 +1,27 @@
 #!/usr/bin/env node
-import open from 'open'
-import { start } from './server.js'
+import { createRequire } from 'node:module'
+import { launch, binary, target, targets } from './packaging/platform.js'
 
-if (process.argv.slice(2).includes('tui')) {
-  console.error(
-    'Terminal mode needs the native md-explorer build. See the README for build instructions.',
-  )
-  process.exit(1)
+const require = createRequire(import.meta.url)
+const platform = target()
+const pkg = 'jreb-md-browser-' + platform
+function installed() {
+  if (!targets.includes(platform))
+    throw Error('Unsupported platform ' + platform)
+  const version = require('./package.json').version
+  if (require(pkg + '/package.json').version !== version)
+    throw Error('Expected ' + pkg + '@' + version)
+  return require.resolve(pkg + '/' + binary)
 }
-const lan = process.argv.includes('--lan')
-const { url, hosts } = await start(process.cwd(), { lan })
-if (lan)
-  console.log(
-    'Network access enabled',
-    Array.from(hosts, (host) => 'http://' + host + '/').join(' '),
+function fail(error) {
+  console.error('md-explorer:', error.message.split('\n')[0])
+  console.error(
+    'Install with optional dependencies enabled or use a standalone md-explorer build.',
   )
-console.log(`Reading ${process.cwd()}\n${url}\nPress Ctrl+C to stop.`)
-if (!process.argv.includes('--no-open')) {
-  try {
-    await open(url, { wait: true })
-  } catch {
-    console.log('Open the URL above in your browser.')
-  }
+  process.exitCode = 1
+}
+try {
+  launch(installed())
+} catch (error) {
+  fail(error)
 }

@@ -922,7 +922,7 @@ checksum = "4facc753ae494aeb6e3c22f839b158aebd4f9270f55cd3c79906c45476c47ab4"
 
 [[package]]
 name = "md-explorer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "open",
  "reader-core",
@@ -1268,7 +1268,7 @@ dependencies = [
 
 [[package]]
 name = "reader-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "reader-tui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "crossterm",
  "image",
@@ -1306,13 +1306,14 @@ dependencies = [
 
 [[package]]
 name = "reader-web"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "form_urlencoded",
  "if-addrs",
  "reader-core",
  "serde_json",
+ "tempfile",
  "tokio",
  "tokio-util",
 ]

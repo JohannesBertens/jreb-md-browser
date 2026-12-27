@@ -1,4 +1,6 @@
-use reader_core::{Catalog, Document, Results, Workspace};
+use reader_core::{
+    Catalog, Destination, Document, Kind, Node, Reference, Results, Workspace, media,
+};
 use std::{
     io,
     sync::{
@@ -61,14 +63,27 @@ impl Worker {
                         } else {
                             Some(&path)
                         };
-                        file.map(|file| ws.document(&cat, file))
-                            .transpose()
-                            .map(|page| {
-                                Answer::Page(page.map(|doc| {
-                                    let media = crate::media::Media::load(&ws, &doc);
-                                    Box::new((doc, media))
-                                }))
+                        file.map(|file| {
+                            if media(file).is_none() || !cat.contains(file) {
+                                return ws.document(&cat, file);
+                            }
+                            let mut image =
+                                Reference::new(file.clone(), String::new(), false, true);
+                            image.dest = Destination::Asset(file.clone());
+                            Ok(Document {
+                                file: file.clone(),
+                                revision: cat.revision,
+                                root: Node::new(Kind::Ref(image), 0..0),
+                                outline: vec![],
                             })
+                        })
+                        .transpose()
+                        .map(|page| {
+                            Answer::Page(page.map(|doc| {
+                                let media = crate::media::Media::load(&ws, &doc);
+                                Box::new((doc, media))
+                            }))
+                        })
                     }),
                     Job::Search(term) => ws.search_until(&term, None, stale).map(Answer::Matches),
                     Job::Backlinks(path) => {

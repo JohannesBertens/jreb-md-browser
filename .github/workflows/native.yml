@@ -43,12 +43,8 @@ jobs:
         run: npm run test:package
       - name: Install Chromium
         run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
-      - name: Test the Node browser with Playwright
+      - name: Test the browser with Playwright
         run: npm test
-      - name: Test both native browser APIs with Playwright
-        env:
-          MD_BINARY: target/release/md-explorer${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: npm run test:native
       - name: Check formatting and Rust warnings
         if: runner.os == 'Linux'
         run: |
@@ -66,6 +62,54 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: md-explorer-${{ matrix.os }}
-          path: |
-            dist/native/
-            *.tgz
+          path: "*.tgz"
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: native
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: md-explorer-*
+          path: packages
+      - name: Assemble archives and Homebrew formula
+        run: |
+          bash packaging/release.sh "$GITHUB_REF_NAME"
+          mkdir -p Formula
+          bash packaging/formula.sh > Formula/md-explorer.rb
+          ruby -c Formula/md-explorer.rb
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "md-explorer $GITHUB_REF_NAME" \
+            --generate-notes --notes "Download the .tar.gz or .zip for your platform and verify it against SHA256SUMS. The standalone reader requires neither Cargo nor Node.js. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#getting-started)." release/*
+      - name: Update the Homebrew tap on main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Formula/md-explorer.rb
+          git commit -m "Update md-explorer Homebrew formula to $GITHUB_REF_NAME"
+          git push origin HEAD:main
+  npm:
+    if: vars.NPM_PUBLISH == 'true' && startsWith(github.ref, 'refs/tags/v') && !failure() && !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    needs: [native, release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish native packages before the launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: bash packaging/publish.sh "$GITHUB_REF_NAME"

@@ -1,5 +1,4 @@
-const nativeApi = document.documentElement.dataset.api === 'v2'
-const api = nativeApi ? '/~/v2/' : '/~/'
+const api = '/~/v2/'
 let revision = 0
 let pendingKeys = null
 history.scrollRestoration = 'manual'
@@ -12,10 +11,10 @@ const outline = document.querySelector('#outline')
 const backlinks = document.querySelector('#backlinks')
 const button = document.querySelector('main button')
 const narrow = matchMedia('(max-width: 720px)')
-const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/')
+const encodePath = (path) =>
+  path.split('/').map(encodeURIComponent).join('/').replace(/^~\//, '%7E/')
 const isOpen = () => document.body.classList.contains('open')
-let files = [],
-  previous,
+let previous,
   timer,
   request = 0,
   selected = -1
@@ -30,9 +29,10 @@ button.onclick = () => {
 }
 narrow.onchange = () => showFiles(!narrow.matches)
 
-function resultLink({ file, excerpt }, index) {
+function resultLink({ file, excerpt, start, end, revision }, index) {
   const a = document.createElement('a')
   a.href = '/' + encodePath(file)
+  if (start !== undefined) a.search = `hit=${revision}-${start}-${end}`
   const name = document.createElement('strong')
   name.textContent = file.split('/').pop()
   a.append(name)
@@ -46,12 +46,13 @@ function resultLink({ file, excerpt }, index) {
   if (index !== undefined) a.id = 'match-' + index
   return a
 }
-function rank(file, query) {
-  const path = file.toLowerCase(),
-    name = path.split('/').pop()
-  if (name === query || name.replace(/\.[^.]+$/, '') === query) return 0
-  if (name.startsWith(query)) return 1
-  return path.includes(query) ? 2 : 3
+function skippedWarning(skipped) {
+  return skipped?.length
+    ? ' · Skipped unreadable files (' +
+        skipped.length +
+        ') — ' +
+        skipped.join(', ')
+    : ''
 }
 function select(index) {
   const items = results.querySelectorAll('a')
@@ -66,7 +67,6 @@ async function lookup(params, route = 'search') {
   const response = await fetch(api + route + '?' + new URLSearchParams(params))
   if (!response.ok) throw Error()
   const data = await response.json()
-  if (!nativeApi) return { results: data, truncated: data.length === 200 }
   if (data.revision < revision) throw Error('Stale workspace')
   revision = data.revision
   return data
@@ -88,12 +88,13 @@ function search() {
   const status = document.createElement('div')
   status.setAttribute('role', 'status')
   results.append(status)
-  function display(matches, truncated = false) {
+  function display({ results: matches, truncated, skipped }) {
     if (current !== request) return
     const keys = pendingKeys
     pendingKeys = null
     if (!matches.length) {
-      status.textContent = 'No matches for “' + query + '”. '
+      status.textContent =
+        'No matches for “' + query + '”. ' + skippedWarning(skipped)
       const clear = document.createElement('button')
       clear.textContent = 'Clear search'
       clear.onclick = () => {
@@ -108,33 +109,24 @@ function search() {
       truncated && content
         ? 'First 200 matches'
         : matches.length + (matches.length === 1 ? ' match' : ' matches')
+    status.textContent += skippedWarning(skipped)
     results.append(...matches.map(resultLink))
     for (const key of keys ?? []) navigateResults(key)
   }
-  if (content || nativeApi) {
-    pendingKeys = []
-    status.textContent = 'Searching…'
-    timer = setTimeout(
-      async () => {
-        try {
-          const data = await lookup({ q: query }, content ? 'search' : 'files')
-          display(data.results, data.truncated)
-        } catch {
-          if (current === request)
-            status.textContent = 'Search unavailable. Try again.'
-        }
-      },
-      content ? 180 : 0,
-    )
-  } else {
-    const term = query.toLowerCase()
-    display(
-      files
-        .map((file) => ({ file, rank: rank(file, term) }))
-        .filter((item) => item.rank < 3)
-        .sort((a, b) => a.rank - b.rank),
-    )
-  }
+  pendingKeys = []
+  status.textContent = 'Searching…'
+  timer = setTimeout(
+    async () => {
+      try {
+        const data = await lookup({ q: query }, content ? 'search' : 'files')
+        display(data)
+      } catch {
+        if (current === request)
+          status.textContent = 'Search unavailable. Try again.'
+      }
+    },
+    content ? 180 : 0,
+  )
 }
 input.oninput = search
 finder.onchange = (e) => {
@@ -201,21 +193,15 @@ document.addEventListener('keydown', (e) => {
     }
   }
 })
-function buildOutline(outlineData) {
-  const headings =
-    outlineData ??
-    article.querySelectorAll(':is(h1,h2,h3,h4,h5,h6)[id]:not([id=""])')
+function buildOutline(headings) {
   if (headings.length < 2) return
   const list = outline.querySelector('div')
-  const min = Math.min(
-    ...Array.from(headings, (h) => h.level ?? Number(h.tagName[1])),
-  )
+  const min = Math.min(...Array.from(headings, (h) => h.level))
   for (const heading of headings) {
     const link = document.createElement('a')
     link.href = '#' + encodeURIComponent(heading.id)
-    link.textContent = heading.text ?? heading.textContent
-    link.style.paddingLeft =
-      1 + ((heading.level ?? Number(heading.tagName[1])) - min) * 0.75 + 'rem'
+    link.textContent = heading.text
+    link.style.paddingLeft = 1 + (heading.level - min) * 0.75 + 'rem'
     list.append(link)
   }
   outline.hidden = false
@@ -232,9 +218,10 @@ function enableBacklinks(file) {
     if (!backlinks.open) return
     list.textContent = 'Finding references…'
     try {
-      const { results: matches } = await lookup({ backlinks: file })
+      const { results: matches, skipped } = await lookup({ backlinks: file })
       list.replaceChildren(...matches.map((item) => resultLink(item)))
       if (!matches.length) list.textContent = 'No other documents link here.'
+      list.append(skippedWarning(skipped))
     } catch {
       list.textContent = 'Could not load backlinks. Reopen to retry.'
     }
@@ -343,6 +330,7 @@ async function diagrams() {
       caption.textContent = 'Scroll horizontally to see the full diagram'
       caption.hidden = true
       figure.append(viewport, caption)
+      if (block.querySelector('mark')) figure.dataset.hit = ''
       block.parentElement.replaceWith(figure)
       fit.observe(viewport)
     } catch {
@@ -369,6 +357,15 @@ DOMPurify.addHook('uponSanitizeAttribute', (_, attr) => {
 const fragmentWarning = document.createElement('p')
 fragmentWarning.className = 'missing'
 fragmentWarning.setAttribute('role', 'status')
+function reveal(element, block = 'start') {
+  for (
+    let node = element.parentElement;
+    node !== article;
+    node = node.parentElement
+  )
+    if (node.tagName === 'DETAILS') node.open = true
+  element.scrollIntoView({ block })
+}
 function scrollToFragment() {
   fragmentWarning.remove()
   if (!location.hash) return
@@ -383,17 +380,7 @@ function scrollToFragment() {
     const element =
       article.querySelector('#' + selector) ||
       article.querySelector('a[name="' + selector + '"]')
-    if (element) {
-      for (
-        let node = element.parentElement;
-        node !== article;
-        node = node.parentElement
-      ) {
-        if (node.tagName === 'DETAILS') node.open = true
-      }
-      element.scrollIntoView()
-      return
-    }
+    if (element) return reveal(element)
   }
   fragmentWarning.textContent = 'Section not found: ' + key
   article.prepend(fragmentWarning)
@@ -403,15 +390,10 @@ window.addEventListener('hashchange', scrollToFragment)
 
 async function read() {
   const index = await (await fetch(api + 'index')).json()
-  revision = index.revision ?? 0
-  const folder = index.folder
-  files = index.files
+  revision = index.revision
+  const { folder, files } = index
   document.querySelector('strong').textContent = folder || '/'
-  const file =
-    decodeURIComponent(location.pathname.slice(1)) ||
-    index.initial ||
-    files.find((path) => /^readme\.(md|markdown|mdown)$/i.test(path)) ||
-    files[0]
+  const file = decodeURIComponent(location.pathname.slice(1)) || index.initial
   if (!file) {
     article.textContent =
       'No Markdown files found. Add a .md file to this folder and refresh.'
@@ -426,16 +408,18 @@ async function read() {
     '  /  ',
   )
   renderTree(files, file)
-  const response = await fetch(api + 'page/' + path)
+  const response = await fetch(api + 'page/' + path + location.search)
   if (!response.ok) {
     article.textContent =
-      'Could not open this file. Choose another file from the index.'
+      response.status === 422
+        ? await response.text()
+        : 'Could not open this file. Choose another file from the index.'
     return
   }
   const payload = await response.json()
-  revision = payload.revision ?? revision
+  revision = payload.revision
   article.replaceChildren(
-    DOMPurify.sanitize(payload.html ?? payload, {
+    DOMPurify.sanitize(payload.html, {
       RETURN_DOM_FRAGMENT: true,
       USE_PROFILES: { html: true },
       FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
@@ -450,7 +434,12 @@ async function read() {
       'pre > code[class^="language-"]',
     )) {
       const language = code.className.slice(9)
-      if (!window.hljs.getLanguage(language) || language === 'mermaid') continue
+      if (
+        code.querySelector('mark') ||
+        !window.hljs.getLanguage(language) ||
+        language === 'mermaid'
+      )
+        continue
       code.innerHTML = window.hljs.highlight(code.textContent, {
         language,
       }).value
@@ -462,16 +451,17 @@ async function read() {
     performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
   const state = history.state
   const initialHash = location.hash
+  const restore = initialHash || back || location.search.startsWith('?hit=')
   let interrupted = false
   const stop = () => {
     interrupted = true
   }
   const actions = ['wheel', 'touchstart', 'keydown', 'pointerdown']
-  if (initialHash || back)
+  if (restore)
     for (const action of actions)
       window.addEventListener(action, stop, { once: true })
   await diagrams()
-  if (initialHash || back) {
+  if (restore) {
     await Promise.allSettled([
       document.fonts.ready,
       ...Array.from(article.querySelectorAll('img'), (img) => img.decode()),
@@ -485,7 +475,12 @@ async function read() {
     if (back && state?.y !== undefined) {
       tree.scrollTop = state.tree
       scrollTo(0, state.y)
-    } else scrollToFragment()
+    } else if (initialHash) scrollToFragment()
+    else if (location.search.startsWith('?hit=')) {
+      const match = article.querySelector('mark, figure[data-hit]')
+      if (match) reveal(match, 'center')
+      else article.prepend('Search location unavailable. Run the search again.')
+    }
   }
 }
 read().catch((error) => {
