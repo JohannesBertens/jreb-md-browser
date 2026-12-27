@@ -44,6 +44,12 @@ Filename search uses the catalog. Content search and backlinks use a lazy in-mem
 
 A single producer builds the index. It checks for cancellation between files and discards a superseded revision. Memory use grows with indexed text. No index or settings file is written into the folder. Refresh the browser or press `r` in the terminal to reload changes.
 
+### Link graph
+
+The search index resolves each cached Markdown and wiki reference against the current catalog. It builds directed adjacency lists only when the graph opens. A catalog change invalidates both the adjacency lists and the last layout. Repeated links, attachments, external URLs, ambiguous names, self-links and unreadable notes do not create edges.
+
+`reader-core/src/graph.rs` ranks neighbors by degree and filters by path before limiting a view to 16 neighbors or 32 expanded notes plus the current file. A deterministic force-directed layout fixes the active note at the center. A spanning forest keeps dense connected groups visible while focus reveals extra links. The TUI worker and the read-only `/~/v2/graph` route use the same positions. Ratatui draws a terminal canvas and the browser loads a local SVG module on demand. Graph selections use normal document navigation, so pairing requires no extra messages.
+
 ## Web reader
 
 Axum runs on a separate Tokio runtime with blocking filesystem work off the request loop. The service binds to loopback by default. With `--lan` it listens on all IPv4 interfaces and prints reachable addresses. Anyone who can reach that port can read the exposed files.

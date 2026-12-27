@@ -173,6 +173,8 @@ for (const width of [1440, 390])
         () =>
           Math.abs(
             document.querySelector('#steps-1')?.getBoundingClientRect().top -
+              document.querySelector('main header').getBoundingClientRect()
+                .bottom -
               16,
           ) < 3,
       )

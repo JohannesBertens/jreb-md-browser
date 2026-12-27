@@ -1,3 +1,5 @@
+mod graph;
+pub use graph::{Graph, GraphQuery, Scope};
 mod document;
 mod index;
 mod parse;

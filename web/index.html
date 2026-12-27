@@ -72,6 +72,20 @@
           <div></div>
         </details>
         <button
+          id="graph-open"
+          hidden
+          aria-haspopup="dialog"
+          aria-label="Link graph"
+          title="Link graph"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 10l8-5M7 14l8 5m3-12v10" />
+            <circle cx="5" cy="12" r="3" />
+            <circle cx="18" cy="4" r="3" />
+            <circle cx="18" cy="20" r="3" /></svg
+          ><b>Graph</b>
+        </button>
+        <button
           id="raw"
           hidden
           aria-pressed="false"
@@ -87,5 +101,46 @@
         <div></div>
       </details>
     </main>
+    <dialog id="graph" aria-labelledby="graph-title">
+      <div class="graph-head">
+        <h2 id="graph-title">Link graph</h2>
+        <span id="graph-name"></span>
+        <button aria-label="Close graph" title="Close (Esc)">×</button>
+      </div>
+      <div class="graph-tools">
+        <select aria-label="Graph scope">
+          <option value="local">Nearby notes</option>
+          <option value="in">Incoming links</option>
+          <option value="out">Outgoing links</option>
+          <option value="folder">Whole folder</option>
+        </select>
+        <input
+          type="text"
+          maxlength="256"
+          placeholder="Filter by path…"
+          aria-label="Filter graph"
+        />
+      </div>
+      <div class="graph-body">
+        <div class="graph-plot">
+          <svg aria-hidden="true"></svg>
+          <div class="graph-zoom">
+            <button aria-label="Zoom out">−</button>
+            <button>Fit</button>
+            <button aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <div class="graph-side">
+          <div id="graph-count" role="status"></div>
+          <div id="graph-list"></div>
+        </div>
+      </div>
+      <div class="graph-key">
+        <span class="incoming">↙ Incoming</span
+        ><span class="outgoing">↗ Outgoing</span
+        ><span class="both">↔ Both</span>
+        <small>Click a note to open · Drag to pan · + to expand</small>
+      </div>
+    </dialog>
   </body>
 </html>

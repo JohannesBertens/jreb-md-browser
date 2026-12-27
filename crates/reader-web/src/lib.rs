@@ -20,6 +20,7 @@ const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsa
 const HTML: &str = include_str!("../../../web/index.html");
 fn asset(path: &str) -> Option<(&'static str, &'static [u8])> {
     Some(match path {
+        "graph.js" => ("text/javascript", include_bytes!("../../../web/graph.js")),
         "reader.js" => ("text/javascript", include_bytes!("../../../web/reader.js")),
         "style.css" => ("text/css", include_bytes!("../../../web/style.css")),
         "syntax.css" => (
@@ -106,6 +107,29 @@ fn route(site: &Site, uri: &str) -> Option<Response> {
             } else {
                 json!(html)
             }));
+        }
+        if v2 && route == "graph" {
+            use reader_core::{GraphQuery, Scope};
+            let mut query = GraphQuery::default();
+            for (name, value) in form_urlencoded::parse(params.as_bytes()) {
+                match name.as_ref() {
+                    "file" => query.file = value.into_owned(),
+                    "q" => query.filter = value.chars().take(256).collect(),
+                    "expand" if query.expanded.len() < 32 => {
+                        query.expanded.push(value.into_owned())
+                    }
+                    "scope" => {
+                        query.scope = match value.as_ref() {
+                            "in" => Scope::Incoming,
+                            "out" => Scope::Outgoing,
+                            "folder" => Scope::Folder,
+                            _ => Scope::Both,
+                        }
+                    }
+                    _ => (),
+                }
+            }
+            return Some(json_response(json!(ws.graph(&query, || false).ok()?)));
         }
         if route == "search" || v2 && route == "files" {
             let args: HashMap<_, _> = form_urlencoded::parse(params.as_bytes()).collect();

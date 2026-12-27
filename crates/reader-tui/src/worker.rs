@@ -16,11 +16,13 @@ pub enum Job {
     Refresh(String),
     Search(String),
     Backlinks(String),
+    Graph(reader_core::GraphQuery),
     Stop,
 }
 pub enum Answer {
     Page(Option<Box<(Document, crate::media::Media)>>),
     Matches(Results),
+    Graph(io::Result<reader_core::Graph>),
 }
 pub struct Reply {
     pub generation: u64,
@@ -57,6 +59,7 @@ impl Worker {
                 let refreshing = matches!(job, Job::Refresh(_));
                 let result = match job {
                     Job::Stop => break,
+                    Job::Graph(q) => Ok(Answer::Graph(ws.graph(&q, stale))),
                     Job::Read(path) | Job::Refresh(path) => ws.refresh().and_then(|cat| {
                         let file = if path.is_empty() || (refreshing && !cat.contains(&path)) {
                             cat.initial.as_ref()

@@ -179,7 +179,12 @@ ${'End.\n\n'.repeat(30)}`,
         h.textContent.startsWith(name),
       )
       const top = heading.getBoundingClientRect().top
-      return top >= 0 && top < 80
+      const header = document
+        .querySelector('main header')
+        .getBoundingClientRect()
+      return (
+        header.top === 0 && top >= header.bottom && top < header.bottom + 40
+      )
     }, name)
   }
   const bullets = page.locator('article > ul > li')
@@ -211,4 +216,75 @@ ${'End.\n\n'.repeat(30)}`,
   assert.equal(await page.locator('#footnote-a br').count(), 1)
   assert.match(await page.locator('#footnote-note').innerText(), /Named note/)
   assert.match(await page.locator('pre').textContent(), /Example\n {2}Indented/)
+})
+
+test('sticky reader controls and local graph navigation', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'jreb-graph-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await writeFile(
+    join(root, 'README.md'),
+    '# Home\n\n[[Guide]] [[Guide]] [extra](New%20file.md)\n\n' +
+      'Paragraph.\n\n'.repeat(80) +
+      '## Last heading\n\n' +
+      'Tail.\n\n'.repeat(50),
+  )
+  await writeFile(join(root, 'Guide.md'), '# Guide\n\n[[README]] [[Deep]]')
+  await writeFile(join(root, 'New file.md'), '# Destination')
+  await writeFile(join(root, 'Incoming.md'), '[[README]]')
+  await writeFile(join(root, 'Deep.md'), '# Expanded')
+  await writeFile(join(root, 'Loose.md'), '# Loose')
+  const { server, url } = await start(root)
+  t.after(() => server.close())
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const p = await browser.newPage()
+  p.setDefaultTimeout(5000)
+  await p.goto(url)
+  await p.locator('article h1').waitFor()
+  const header = p.locator('main header')
+  const open = p.getByRole('button', { name: 'Link graph' })
+  const rows = p.locator('#graph-list a')
+  for (const width of [1240, 375]) {
+    await p.setViewportSize({ width, height: 720 })
+    await p
+      .locator('nav')
+      .waitFor({ state: width < 720 ? 'hidden' : 'visible' })
+    await p.evaluate(() => scrollTo(0, 800))
+    assert.equal((await header.boundingBox()).y, 0)
+    assert.equal(await p.locator('main header span').textContent(), 'README.md')
+    // Click the sticky control without Playwright auto-centering it.
+    const box = await open.boundingBox()
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await p.getByText('3 notes', { exact: true }).waitFor()
+    assert.equal(await rows.count(), 3)
+    assert.equal(await p.locator('.graph-plot circle').count(), 4)
+    const cx = () =>
+      p.locator('.graph-plot a').nth(1).locator('circle').getAttribute('cx')
+    const startX = await cx()
+    await p.getByLabel('Zoom in').click()
+    assert.notEqual(await cx(), startX)
+    await p.getByRole('button', { name: 'Fit' }).click()
+    assert.equal(await cx(), startX)
+    await p.getByLabel('Expand Guide.md').click()
+    await p
+      .locator('#graph-list')
+      .getByText('Deep.md', { exact: true })
+      .waitFor()
+    assert.equal(await rows.count(), 4)
+    await p.getByLabel('Graph scope').selectOption('in')
+    await p.getByText('2 notes', { exact: true }).waitFor()
+    assert.deepEqual(await rows.allTextContents(), ['Guide.md', 'Incoming.md'])
+    await p.getByLabel('Graph scope').selectOption('folder')
+    await p.getByText('5 notes', { exact: true }).waitFor()
+    await p.getByLabel('Filter graph').fill('loose')
+    await p.getByText('1 note', { exact: true }).waitFor()
+    assert.equal(await rows.first().textContent(), 'Loose.md')
+    await p.keyboard.press('Escape')
+    await p.locator('#graph').waitFor({ state: 'hidden' })
+    assert.equal(await p.evaluate(() => scrollY), 800)
+  }
+  await open.click()
+  await p.locator('.graph-plot a[href="/New%20file.md"] circle').click()
+  await p.getByRole('heading', { name: 'Destination' }).waitFor()
+  assert.ok(p.url().endsWith('New%20file.md'))
 })

@@ -72,13 +72,21 @@ try {
   await page
     .getByText('Passage 050')
     .evaluate((el) =>
-      window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 16),
+      window.scrollTo(
+        0,
+        el.getBoundingClientRect().top +
+          scrollY -
+          document.querySelector('main header').offsetHeight -
+          16,
+      ),
     )
   await mirror.waitForFunction(
     () =>
       Math.abs(
         document.querySelectorAll('article p')[50]?.getBoundingClientRect()
-          .top - 16,
+          .top -
+          document.querySelector('main header').offsetHeight -
+          16,
       ) < 5,
   )
   const before = await page.evaluate(() => scrollY)
@@ -93,7 +101,9 @@ try {
       () =>
         Math.abs(
           document.querySelectorAll('article p')[55]?.getBoundingClientRect()
-            .top - 16,
+            .top -
+            document.querySelector('main header').offsetHeight -
+            16,
         ) < 5,
     )
   }
@@ -112,7 +122,9 @@ try {
       () =>
         Math.abs(
           document.querySelectorAll('article p')[70]?.getBoundingClientRect()
-            .top - 16,
+            .top -
+            document.querySelector('main header').offsetHeight -
+            16,
         ) < 5,
     )
   console.log('Search synchronized')
@@ -132,8 +144,18 @@ try {
   console.log('Browser search synchronized')
   await new Promise((resolve) => process.stdin.resume().once('data', resolve))
   process.stdin.pause()
-  await page.goto(home)
+  await page.getByRole('button', { name: 'Link graph' }).click()
+  await page.getByLabel('Graph scope').selectOption('folder')
+  await page
+    .locator('#graph-list')
+    .getByText('README.md', { exact: true })
+    .click()
   await mirror.waitForURL(home)
+  console.log('Graph synchronized')
+  await Promise.all([
+    page.waitForURL(origin + '/Graph.md'),
+    mirror.waitForURL(origin + '/Graph.md'),
+  ])
   console.log('Scroll synchronized')
 } finally {
   await browser.close()

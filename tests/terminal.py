@@ -90,6 +90,7 @@ handoff = "--browser" in sys.argv and not terminal_only
 if handoff:
     workspace = tempfile.TemporaryDirectory()
     sample = shutil.copytree(fixtures, Path(workspace.name) / "notes")
+    (sample / "Graph.md").write_text("# Connected note\n\n[[README]]")
     (sample / "Scroll.md").write_text(
         "# Scrolling\n\n" + "".join(f"Passage {i:03d} with a little extra text to wrap on small screens.\n\n" for i in range(100)) + '![waiting](https://slow.invalid/image.png)'
     )
@@ -129,9 +130,14 @@ if handoff:
         browser.expect_exact("Browser search synchronized")
         s.wait("Passage 035")
         browser.sendline("continue")
+        browser.expect_exact("Graph synchronized")
+        s.wait("Field guide")
+        s.key("g", "Link graph")
+        s.key("/Graph", "Graph.md · incoming")
+        s.key("\r\r", "Connected note")
         browser.expect(pexpect.EOF)
         assert "Scroll synchronized" in browser.before, browser.before
-        s.wait("Field guide")
+        s.key("\x7f", "Field guide")
     finally:
         browser.close()
         if browser.exitstatus:
@@ -177,6 +183,19 @@ with tempfile.TemporaryDirectory() as d:
         s = Session(d, width)
         s.wait("Field guide")
         assert "\033[?1006h" in s.output
+        s.key("g", "Link graph")
+        s.wait("Guide.md · both")
+        s.key("d", "Incoming")
+        s.key("/missing", "No matches")
+        s.key("\033", "Guide.md · both")
+        s.key("+", "Guide.md · both")
+        s.key("\r", "Second target")
+        s.key("\x7f", "Field guide")
+        s.mouse("[Graph]", "Link graph")
+        s.mouse("[Close]", "Field guide")
+        s.close()
+        s = Session(d, width)
+        s.wait("Field guide")
         s.drag("the second setup")
         assert "\033]52;" not in s.output
         if width < 80:

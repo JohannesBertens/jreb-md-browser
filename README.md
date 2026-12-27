@@ -133,6 +133,20 @@ The following controls describe **v0.5.0**. Run `md-explorer --help` for the opt
 
 Search prompts, horizontal scrolling and text selection stay local. For a separate reading session, run `md-explorer web` in another shell. Stop that server with **Ctrl+C**.
 
+### Explore the link graph
+
+Available on `main` after v0.5.0. Open **Graph** in the browser header or press **g** in the terminal. The current note sits in the center. Arrows in the list show notes that link to it (↙), notes it links to (↗) and links in both directions (↔). Gray dots represent other notes. Open a note from the plot or list to navigate in both paired readers. **Esc** returns to the article.
+
+| Action | Browser | Terminal |
+| --- | --- | --- |
+| Open a note | Click its dot or path | Use arrows and Enter, or click a label |
+| Explore farther | Click + next to a path, then − to collapse | Space on the selected note |
+| Change scope | Choose nearby, incoming, outgoing or the whole folder | Press `d` to cycle |
+| Filter by path | Type in the filter | Press `/`, type, then Enter to finish or Esc to clear |
+| Zoom | Wheel or + and −, drag to pan, Fit to reset | + and − zoom around the selection, 0 resets |
+
+The graph starts with up to 16 neighbors, ranked by connection count. Expanding branches or choosing **Whole folder** shows up to 32 other notes. Use the folder view and filter to find a hidden or unlinked file. Dense graphs hide secondary connections until you hover, focus or select a note. Only resolved Markdown and wiki links between readable notes count. Repeated links and heading fragments share one connection.
+
 ### View raw Markdown
 
 On `main` after v0.5.0, hold **F2** while reading to see the original Markdown. Release to return to the rendered page. In terminals without key-release reporting, press **Esc** to return. The terminal preview supports up to 250,000 lines. In the browser, click **Raw** at the top right to keep the source visible and click it again to return. This view is read-only. The other reader keeps its own display mode.
@@ -147,6 +161,7 @@ On `main` after v0.5.0, hold **F2** while reading to see the original Markdown. 
 | `/`, Ctrl+F | Find a file or search document text |
 | `[`, `]`, Enter | Select the previous or next link or disclosure and activate it |
 | `o`, `b`, Backspace | Show headings, show backlinks, go back |
+| `g` | Open the [link graph](#explore-the-link-graph) |
 | `m` | Switch between rendered Mermaid diagrams and their source |
 | ←, → | Pan a wide diagram or code block |
 | Ctrl+P or `w` | Start the local server and open the current section in the browser without leaving the TUI |
@@ -197,7 +212,7 @@ flowchart LR
 
 Press `/` to focus the file finder. Type a filename or part of its path. Use the arrow keys to select a result, Enter to open it and Escape to return. **Contents** searches the text of the documents and shows up to 200 matches with excerpts. Use your browser’s Find shortcut within the current page.
 
-**On this page** lists the headings of longer documents. Select a heading to get a bookmarkable URL. Expand **Backlinks** at the bottom of a page to see where other files link to it. Select a content result to jump to the match. The reader reports skipped documents, including invalid UTF-8 and Markdown over 32 MiB. The first content search or backlink request builds an in-memory index. Further requests check for changes. No index files are written.
+The filename, **On this page**, **Graph** and **Raw** stay at the top as you scroll. **On this page** lists the headings of longer documents. Select a heading to get a bookmarkable URL. Expand **Backlinks** at the bottom of a page to see where other files link to it. Select a content result to jump to the match. The reader reports skipped documents, including invalid UTF-8 and Markdown over 32 MiB. The first content search or backlink request builds an in-memory index. Further requests check for changes. No index files are written.
 
 ## Reading notes
 

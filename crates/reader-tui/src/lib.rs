@@ -1,5 +1,6 @@
 mod app;
 mod diagram;
+mod graph;
 mod graphics;
 mod layout;
 mod media;

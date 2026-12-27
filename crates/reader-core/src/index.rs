@@ -1,4 +1,4 @@
-use crate::{Destination, Kind, Node, Stamp, Workspace};
+use crate::{Catalog, Destination, Kind, Node, Stamp, Workspace};
 use serde::Serialize;
 use std::{collections::HashMap, io, ops::Range, sync::Arc};
 
@@ -121,11 +121,74 @@ impl Projection {
 }
 #[derive(Default)]
 pub(crate) struct Index {
+    pub(crate) network: Option<crate::graph::Network>,
     revision: u64,
     skipped: Vec<String>,
     entries: HashMap<String, (Stamp, Arc<Projection>)>,
 }
+impl Index {
+    pub(crate) fn connections(&self, catalog: &Catalog) -> crate::graph::Network {
+        crate::graph::Network::new(
+            catalog,
+            self.entries.iter().map(|(file, (_, p))| {
+                (
+                    file.as_str(),
+                    p.links.iter().filter_map(move |(raw, wiki, ..)| {
+                        match catalog.resolve(file, raw, *wiki, false) {
+                            Destination::Local { file, .. } => Some(file),
+                            _ => None,
+                        }
+                    }),
+                )
+            }),
+        )
+    }
+}
 impl Workspace {
+    pub(crate) fn indexed(
+        &self,
+        catalog: &Catalog,
+        cancel: impl Fn() -> bool,
+    ) -> io::Result<std::sync::MutexGuard<'_, Index>> {
+        let revision = catalog.revision;
+        let mut index = self.index.lock().unwrap();
+        let interrupted = || io::Error::new(io::ErrorKind::Interrupted, "Search superseded");
+        if index.revision != revision || !index.skipped.is_empty() {
+            let mut skipped = vec![];
+            let mut entries = HashMap::new();
+            // A single producer bounds disk work. Readers can still open documents concurrently.
+            for file in &catalog.files {
+                if cancel() {
+                    return Err(interrupted());
+                }
+                let stamp = catalog.stamps[file];
+                if let Some((old, p)) = index.entries.get(file)
+                    && *old == stamp
+                {
+                    entries.insert(file.clone(), (stamp, p.clone()));
+                    continue;
+                }
+                if let Ok(doc) = self.document(catalog, file) {
+                    let mut p = Projection::default();
+                    p.visit(&doc.root);
+                    entries.insert(file.clone(), (stamp, Arc::new(p)));
+                } else {
+                    skipped.push(file.clone());
+                }
+            }
+            if self.catalog().revision != revision || cancel() {
+                return Err(interrupted());
+            }
+            *index = Index {
+                network: None,
+                revision,
+                skipped,
+                entries,
+            };
+        }
+        Ok(index)
+    }
+
     pub fn search(&self, query: &str, backlinks: Option<&str>) -> io::Result<Results> {
         self.search_until(query, backlinks, || false)
     }
@@ -147,40 +210,8 @@ impl Workspace {
         if backlinks.map_or(q.is_empty(), |f| !catalog.contains(f)) {
             return Ok(out);
         }
-        let mut index = self.index.lock().unwrap();
+        let index = self.indexed(&catalog, &cancel)?;
         let interrupted = || io::Error::new(io::ErrorKind::Interrupted, "Search superseded");
-        if index.revision != revision || !index.skipped.is_empty() {
-            let mut skipped = vec![];
-            let mut entries = HashMap::new();
-            // A single producer bounds disk work. Readers can still open documents concurrently.
-            for file in &catalog.files {
-                if cancel() {
-                    return Err(interrupted());
-                }
-                let stamp = catalog.stamps[file];
-                if let Some((old, p)) = index.entries.get(file)
-                    && *old == stamp
-                {
-                    entries.insert(file.clone(), (stamp, p.clone()));
-                    continue;
-                }
-                if let Ok(doc) = self.document(&catalog, file) {
-                    let mut p = Projection::default();
-                    p.visit(&doc.root);
-                    entries.insert(file.clone(), (stamp, Arc::new(p)));
-                } else {
-                    skipped.push(file.clone());
-                }
-            }
-            if self.catalog().revision != revision || cancel() {
-                return Err(interrupted());
-            }
-            *index = Index {
-                revision,
-                skipped,
-                entries,
-            };
-        }
         out.skipped.clone_from(&index.skipped);
         for file in &catalog.files {
             if cancel() {

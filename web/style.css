@@ -11,6 +11,8 @@
   font-display: swap;
 }
 :root {
+  --header-height: 3.75rem;
+  scroll-padding-top: var(--header-height);
   --ink: #302a22;
   --muted: #706555;
   --accent: #865312;
@@ -61,7 +63,7 @@ main {
   min-width: 0;
 }
 header {
-  height: 3.75rem;
+  height: var(--header-height);
   display: flex;
   align-items: center;
   gap: 0.8rem;
@@ -453,7 +455,11 @@ kbd {
   color: var(--ink);
 }
 main > header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
 }
 #outline {
   flex: none;
@@ -602,7 +608,7 @@ article.raw > :not(.markdown-source),
 article:not(.raw) > .markdown-source {
   display: none;
 }
-#outline[hidden] + #raw {
+#outline[hidden] + #graph-open {
   margin-left: auto;
 }
 #raw[aria-pressed='true'] {
@@ -614,4 +620,261 @@ article:not(.raw) > .markdown-source {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 4;
+}
+
+#graph-open:not([hidden]) {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  flex: none;
+  margin: 0;
+  font: inherit;
+  padding: 0.4rem;
+}
+#graph-open[hidden] {
+  display: none;
+}
+#graph-open b {
+  font-weight: 500;
+}
+html:has(#graph[open]) {
+  overflow: hidden;
+}
+#graph {
+  width: min(72rem, 96vw);
+  height: min(46rem, 92dvh);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 12px 70px #211b1533;
+}
+#graph[open] {
+  display: flex;
+  flex-direction: column;
+}
+#graph::backdrop {
+  background: #29221770;
+}
+#graph button {
+  font: inherit;
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+}
+.graph-head,
+.graph-tools,
+.graph-key,
+.graph-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.graph-head {
+  padding: 1rem 1.25rem 0.7rem;
+}
+#graph-title {
+  margin: 0;
+  font:
+    600 1.5rem Source,
+    serif;
+  flex: none;
+}
+#graph-name {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#graph .graph-head button {
+  margin-left: auto;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.graph-tools {
+  padding: 0 1.25rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.graph-tools :is(input, select) {
+  border: 1px solid var(--rule);
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 0.45rem;
+  min-width: 0;
+}
+.graph-tools input {
+  flex: 1;
+}
+.graph-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.graph-plot {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  background:
+    radial-gradient(#dfd8cc 0.8px, transparent 1px) 0 0/19px 19px,
+    #faf9f5;
+}
+.graph-plot svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+}
+.graph-plot svg:active {
+  cursor: grabbing;
+}
+.graph-plot line {
+  stroke: #b7afa1;
+  stroke-width: 1.35;
+  pointer-events: none;
+}
+.graph-plot .secondary,
+.graph-plot .crowded {
+  opacity: 0;
+}
+.graph-plot .crowded {
+  pointer-events: none;
+}
+.graph-plot line.active {
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 1;
+}
+.graph-plot a {
+  cursor: pointer;
+}
+.graph-plot circle {
+  fill: currentColor;
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.graph-plot .current {
+  color: var(--ink);
+}
+.graph-plot .current circle,
+.graph-plot a.active circle {
+  stroke: #c58c38;
+  stroke-width: 4;
+}
+.graph-plot text {
+  font:
+    500 14px Sans,
+    sans-serif;
+  text-anchor: middle;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: #faf9f5;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.graph-plot a.active text,
+.graph-plot .current text {
+  font-weight: 700;
+  opacity: 1;
+}
+.graph-zoom {
+  position: absolute;
+  bottom: 0.85rem;
+  left: 0.85rem;
+  gap: 0;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.graph-side {
+  width: 32%;
+  border-left: 1px solid var(--rule);
+  overflow: auto;
+}
+#graph-count {
+  padding: 1rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  border-bottom: 1px solid var(--rule);
+}
+#graph-list {
+  padding: 0.45rem 0.7rem;
+}
+#graph-list div {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.4rem;
+  border-radius: 6px;
+}
+#graph-list a {
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+  padding: 0.55rem 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#graph-list div.active {
+  background: var(--linen);
+}
+#graph-list button {
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+#graph .incoming {
+  color: #356a9a;
+}
+#graph .outgoing {
+  color: #147365;
+}
+#graph .both {
+  color: #995313;
+}
+#graph .other {
+  color: #797280;
+}
+.graph-key {
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.93rem;
+}
+.graph-key small {
+  margin-left: auto;
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  #graph-open b,
+  .graph-key small {
+    display: none;
+  }
+  .graph-body {
+    flex-direction: column;
+  }
+  .graph-side {
+    height: 35%;
+    width: auto;
+    border-top: 1px solid var(--rule);
+    border-left: none;
+  }
+  .graph-key {
+    font-size: 0.82rem;
+    padding: 0.65rem;
+    gap: 0.55rem;
+    justify-content: center;
+  }
+  .graph-tools {
+    padding: 0 0.65rem 0.6rem;
+    gap: 0.45rem;
+  }
+  #graph-count {
+    padding: 0.5rem 1rem;
+  }
+  #graph .graph-head {
+    padding: 0.65rem;
+  }
 }

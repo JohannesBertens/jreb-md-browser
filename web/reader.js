@@ -3,6 +3,8 @@ let revision = 0
 let pendingKeys = null
 history.scrollRestoration = 'manual'
 const article = document.querySelector('article')
+const header = document.querySelector('main > header')
+const graph = document.querySelector('#graph')
 const tree = document.querySelector('#tree')
 const finder = document.querySelector('#finder')
 const input = finder.querySelector('input')
@@ -147,6 +149,7 @@ input.onkeydown = (event) => {
   else navigateResults(event.key)
 }
 document.addEventListener('keydown', (e) => {
+  if (graph.open) return
   if (
     e.key === '/' &&
     !e.ctrlKey &&
@@ -399,10 +402,11 @@ function scrollMap(length) {
     if (!points || raw !== article.classList.contains('raw')) {
       raw = article.classList.contains('raw')
       points = [[0, 0]]
+      const inset = header.offsetHeight + 16
       for (const node of article.querySelectorAll('[data-source]')) {
         const offset = Number(node.dataset.source)
         const box = node.getBoundingClientRect()
-        const y = box.top + scrollY - 16
+        const y = box.top + scrollY - inset
         const last = points.at(-1)
         if (box.height && offset > last[0] && y > last[1])
           points.push([offset, y])
@@ -556,6 +560,12 @@ async function read() {
   const payload = await response.json()
   renderArticle(payload)
   enableBacklinks(file)
+  const openGraph = document.querySelector('#graph-open')
+  openGraph.hidden = false
+  openGraph.onclick = async () => {
+    const { open } = await import('./graph.js')
+    open(graph, file, encodePath)
+  }
   const map = scrollMap(payload.length)
   const synced = index.sync && syncPage(file, payload.length, map)
   enableSource(payload.source, map, synced?.reflow)
@@ -606,6 +616,7 @@ function enableSource(source, map, reflow) {
   }
   window.addEventListener('keydown', (e) => {
     if (
+      graph.open ||
       e.key !== 'F2' ||
       e.ctrlKey ||
       e.altKey ||

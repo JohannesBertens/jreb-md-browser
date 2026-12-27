@@ -111,6 +111,7 @@ pub struct App<'a> {
     doc: Option<Document>,
     media: crate::media::Media,
     pub graphics: crate::graphics::Graphics,
+    graph: Option<crate::graph::Panel>,
     raw: bool,
     source_mode: bool,
     position: Position,
@@ -145,6 +146,7 @@ impl<'a> App<'a> {
             graphics: Default::default(),
             doc: None,
             media: Default::default(),
+            graph: None,
             raw: false,
             source_mode: false,
             position: Position::default(),
@@ -253,6 +255,7 @@ impl<'a> App<'a> {
         if pos.file.is_empty() && !pos.fragment.is_empty() {
             pos.file = self.position.file.clone()
         }
+        self.graph = None;
         self.preview(false);
         self.status = "Opening…".into();
         self.worker.submit(Job::Read(pos.file.clone()));
@@ -386,6 +389,11 @@ impl<'a> App<'a> {
                         } else {
                             self.status = format!("Section not found: {}", self.position.fragment)
                         }
+                    }
+                }
+                Ok(Answer::Graph(result)) => {
+                    if let Some(panel) = self.graph.as_mut() {
+                        panel.receive(result)
                     }
                 }
                 Ok(Answer::Matches(results)) => {
@@ -574,6 +582,7 @@ impl<'a> App<'a> {
         if self.raw == show
             || (show
                 && (self.help
+                    || self.graph.is_some()
                     || !reader_core::is_note(&self.position.file)
                     || self.mode != Mode::Read))
         {
@@ -610,6 +619,19 @@ impl<'a> App<'a> {
         }
         if interrupt {
             return false;
+        }
+        if let Some(panel) = &mut self.graph {
+            match panel.key(code, &self.worker) {
+                crate::graph::Action::Close => {
+                    self.worker.cancel();
+                    self.graph = None;
+                }
+                crate::graph::Action::Open(file) => {
+                    self.load(Position::at(file, String::new()), true)
+                }
+                crate::graph::Action::Stay => (),
+            }
+            return true;
         }
         if code == K::Esc && self.raw {
             self.preview(false);
@@ -686,6 +708,13 @@ impl<'a> App<'a> {
         }
         let old_top = self.top;
         match code {
+            K::Char('g') if reader_core::is_note(&self.position.file) => {
+                self.preview(false);
+                self.graph = Some(crate::graph::Panel::new(
+                    self.position.file.clone(),
+                    &self.worker,
+                ));
+            }
             K::Char('?') => self.help = true,
             K::Tab | K::BackTab => {
                 self.mode = if self.mode == Mode::Read {
@@ -773,6 +802,13 @@ impl<'a> App<'a> {
         true
     }
     pub fn mouse(&mut self, event: MouseEvent) -> bool {
+        if let Some(panel) = &mut self.graph {
+            if let Some(k) = panel.mouse(event) {
+                self.key(k.into());
+                return true;
+            }
+            return false;
+        }
         let (x, y) = (event.column, event.row);
         let click = match event.kind {
             MouseEventKind::Drag(MouseButton::Left) => {
@@ -876,6 +912,10 @@ impl<'a> App<'a> {
             frame.render_widget("Resize", area);
             return;
         }
+        if let Some(panel) = &mut self.graph {
+            panel.draw(frame);
+            return;
+        }
         let wide = w >= 80;
         let overlay = !matches!(self.mode, Mode::Read | Mode::Tree);
         let side = if wide { (w / 4).clamp(22, 34) } else { 0 };
@@ -901,6 +941,7 @@ impl<'a> App<'a> {
                 ),
                 ("[Back]", K::Backspace),
                 ("[Find]", K::Char('/')),
+                ("[Graph]", K::Char('g')),
             ][..]
         };
         for &(label, key) in controls {
@@ -1047,7 +1088,7 @@ impl<'a> App<'a> {
                 " /           Find files",
                 " Ctrl+F      Search contents",
                 " o           Outline",
-                " b           Backlinks",
+                " b backlinks    g link graph",
                 " F2          Hold for raw Markdown",
                 " m           Diagram / source",
                 " r           Refresh",
