@@ -47,10 +47,21 @@ class Session:
         self.p.send(text)
         self.wait(expect)
 
+    def mouse(self, label, expect, button=0):
+        self.wait(label)
+        y, x = next(
+            (i + 1, line.index(label) + 2)
+            for i, line in enumerate(self.screen.display)
+            if label in line
+        )
+        press = f"\033[<{button};{x};{y}M"
+        self.key(press + (f"\033[<0;{x};{y}m" if button == 0 else ""), expect)
+
     def close(self, key="q"):
         if key:
             self.p.send(key)
         self.p.expect(pexpect.EOF, timeout=3)
+        assert "\033[?1006l" in self.p.before, "mouse capture was not released"
         assert "\033[?1049l" in self.p.before, "alternate screen was not restored"
         assert termios.tcgetattr(self.p.child_fd)[3] & termios.ICANON
         self.p.close()
@@ -87,6 +98,32 @@ s.close()
 if "--launcher" in sys.argv:
     print("Packed terminal streams passed")
     sys.exit(0)
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "README.md").write_bytes((fixtures / "README.md").read_bytes())
+    Path(d, "notes").mkdir()
+    Path(d, "notes/Guide.md").write_text(
+        "# Setup\n\nFirst target\n\n## Setup\n\nSecond target\n\n[Return home](../README.md)"
+    )
+    for width in (105, 42):
+        s = Session(d, width)
+        s.wait("Field guide")
+        assert "\033[?1006h" in s.output
+        if width < 80:
+            s.mouse("[Files]", "[Read]")
+        s.mouse("▸ notes", "Guide.md")
+        s.mouse("Guide.md", "Second target")
+        s.mouse("[Back]", "Field guide")
+        s.mouse("the second setup", "Second target")
+        s.mouse("Return home", "Field guide")
+        s.mouse("A short tip", "follow a link")
+        s.mouse("[Find]", "notes/Guide.md")
+        s.mouse("[Close]", "Field guide")
+        s.mouse("[Find]", "notes/Guide.md")
+        s.mouse("notes/Guide.md", "Second target")
+        s.mouse("Setup", "Reading   4/", 65)
+        s.mouse("Second target", "Reading   1/", 64)
+        s.close()
+
 with tempfile.TemporaryDirectory() as d:
     Path(d, "README.md").write_text(
         "# Example\n\n```mermaid\nflowchart LR\nA[Start] --> B[Finish]\n```"

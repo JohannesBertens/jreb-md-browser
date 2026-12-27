@@ -39,6 +39,17 @@ pub struct Row {
     pub code: bool,
 }
 impl Row {
+    pub fn action_at(&self, mut column: usize) -> Option<usize> {
+        for (span, action) in &self.parts {
+            let width = span.width();
+            if column < width {
+                return *action;
+            }
+            column -= width;
+        }
+        None
+    }
+
     pub fn line(&self, selected: Option<usize>) -> Line<'static> {
         Line::from(
             self.parts
@@ -735,6 +746,17 @@ mod tests {
         link.children.push(bold);
         for width in [9, 40, 90] {
             let page = Page::render(&doc, width, &HashSet::new(), &Media::default(), false);
+            for row in &page.rows {
+                let mut column = 0;
+                for span in row.line(Some(0)).spans {
+                    let linked = span.style.add_modifier.contains(Modifier::REVERSED);
+                    for _ in 0..span.width() {
+                        assert_eq!(row.action_at(column) == Some(0), linked);
+                        column += 1;
+                    }
+                }
+                assert_eq!(row.action_at(column), None);
+            }
             let selected = page
                 .rows
                 .iter()

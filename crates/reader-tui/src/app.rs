@@ -3,7 +3,9 @@ use crate::{
     layout::{Action, Page, accent, clean},
     worker::{Answer, Job, Worker},
 };
-use crossterm::event::{KeyCode as K, KeyEvent, KeyModifiers as M};
+use crossterm::event::{
+    KeyCode as K, KeyEvent, KeyModifiers as M, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -92,7 +94,15 @@ fn reveal(n: &Node, pos: &mut Position) -> bool {
     true
 }
 
+#[derive(Clone, Copy)]
+enum Target {
+    Button(K),
+    Entry(usize),
+    Reader,
+}
+
 pub struct App {
+    targets: Vec<(Rect, Target)>,
     folder: String,
     catalog: Arc<Catalog>,
     worker: Worker,
@@ -122,6 +132,7 @@ pub struct App {
 impl App {
     pub fn new(ws: Arc<Workspace>, web: bool) -> Self {
         let mut a = Self {
+            targets: Vec::new(),
             folder: ws.folder.clone(),
             catalog: ws.catalog(),
             worker: Worker::start(ws),
@@ -612,7 +623,79 @@ impl App {
         }
         true
     }
+    pub fn mouse(&mut self, event: MouseEvent) -> bool {
+        let click = match event.kind {
+            MouseEventKind::Down(MouseButton::Left) => true,
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => false,
+            _ => return false,
+        };
+        if self.help {
+            self.help = !click;
+            return click;
+        }
+        let (x, y) = (event.column, event.row);
+        let Some(&(rect, target)) = self
+            .targets
+            .iter()
+            .find(|(area, _)| area.contains((x, y).into()))
+        else {
+            return false;
+        };
+        if self.pending.is_some() {
+            return false;
+        }
+        let key = match target {
+            Target::Button(key) if click => key,
+            Target::Button(_) => return false,
+            Target::Entry(index) => {
+                if matches!(self.mode, Mode::Read | Mode::Tree) {
+                    self.mode = Mode::Tree;
+                    if click {
+                        self.tree_index = index;
+                    }
+                } else if click {
+                    self.selected = index;
+                }
+                K::Enter
+            }
+            Target::Reader => {
+                self.mode = Mode::Read;
+                if click {
+                    self.position.focus = self
+                        .page
+                        .rows
+                        .get(self.top + usize::from(y - rect.y))
+                        .and_then(|row| {
+                            row.action_at(
+                                usize::from(x - rect.x)
+                                    + if row.code { usize::from(self.left) } else { 0 },
+                            )
+                        });
+                    if self.position.focus.is_none() {
+                        self.status.clear();
+                        return true;
+                    }
+                }
+                K::Enter
+            }
+        };
+        if click {
+            self.key(key.into(), &mut None);
+        } else {
+            let direction = if event.kind == MouseEventKind::ScrollUp {
+                K::Up
+            } else {
+                K::Down
+            };
+            for _ in 0..3 {
+                self.key(direction.into(), &mut None);
+            }
+        }
+        true
+    }
+
     pub fn draw(&mut self, frame: &mut Frame) {
+        self.targets.clear();
         let area = frame.area();
         let (w, h) = (area.width, area.height);
         if h < 5 || w < 12 {
@@ -629,10 +712,42 @@ impl App {
             self.width = width;
             self.layout(anchor);
         }
-        let title = format!(" {}  /  {}", self.folder, self.position.file);
+        let mut x = 0;
+        let controls = if overlay {
+            &[("[Close]", K::Esc)][..]
+        } else {
+            &[
+                (
+                    if self.mode == Mode::Tree {
+                        "[Read]"
+                    } else {
+                        "[Files]"
+                    },
+                    K::Tab,
+                ),
+                ("[Back]", K::Backspace),
+                ("[Find]", K::Char('/')),
+            ][..]
+        };
+        for &(label, key) in controls {
+            let width = label.len() as u16;
+            if x + width > w {
+                break;
+            }
+            let rect = Rect::new(x, 0, width, 1);
+            frame.render_widget(Line::styled(label, accent()), rect);
+            self.targets.push((rect, Target::Button(key)));
+            x += width + 1;
+        }
+        let x = x.min(w);
+        let title = if wide {
+            format!(" {}  /  {}", self.folder, self.position.file)
+        } else {
+            self.position.file.clone()
+        };
         frame.render_widget(
             Line::styled(clean(&title), accent().bold()),
-            Rect::new(0, 0, w, 1),
+            Rect::new(x, 0, w - x, 1),
         );
         if !overlay && (wide || self.mode == Mode::Tree) {
             let size = if wide { side } else { w };
@@ -640,6 +755,7 @@ impl App {
             frame.render_widget(Block::default().borders(Borders::RIGHT), rect);
             draw_list(
                 frame,
+                &mut self.targets,
                 &self.tree,
                 self.tree_index,
                 rect,
@@ -647,6 +763,8 @@ impl App {
             )
         }
         if !overlay && (wide || self.mode == Mode::Read) {
+            let reader = Rect::new(side + 2, 1, w - side - 3, h - 3);
+            self.targets.push((reader, Target::Reader));
             self.left = self
                 .left
                 .min(self.page.pan_limit(self.top, self.height, self.width));
@@ -660,7 +778,10 @@ impl App {
             {
                 let line = Paragraph::new(row.line(self.position.focus))
                     .scroll((0, if row.code { self.left } else { 0 }));
-                frame.render_widget(line, Rect::new(side + 2, i as u16 + 1, w - side - 3, 1));
+                frame.render_widget(
+                    line,
+                    Rect::new(reader.x, reader.y + i as u16, reader.width, 1),
+                );
             }
         }
         if overlay {
@@ -673,6 +794,7 @@ impl App {
             frame.render_widget(Line::styled(clean(&field), accent()), Rect::new(0, 1, w, 1));
             draw_list(
                 frame,
+                &mut self.targets,
                 &self.matches,
                 self.selected,
                 Rect::new(1, 2, w - 1, h - 4),
@@ -740,7 +862,14 @@ impl App {
         }
     }
 }
-fn draw_list(frame: &mut Frame, entries: &[Entry], selected: usize, area: Rect, focus: bool) {
+fn draw_list(
+    frame: &mut Frame,
+    targets: &mut Vec<(Rect, Target)>,
+    entries: &[Entry],
+    selected: usize,
+    area: Rect,
+    focus: bool,
+) {
     let start = selected
         .saturating_sub(area.height as usize / 2)
         .min(entries.len().saturating_sub(area.height as usize));
@@ -762,9 +891,8 @@ fn draw_list(frame: &mut Frame, entries: &[Entry], selected: usize, area: Rect, 
         } else {
             row.bold()
         };
-        frame.render_widget(
-            row,
-            Rect::new(area.x, area.y + (i - start) as u16, area.width - 1, 1),
-        )
+        let rect = Rect::new(area.x, area.y + (i - start) as u16, area.width - 1, 1);
+        targets.push((rect, Target::Entry(i)));
+        frame.render_widget(row, rect)
     }
 }

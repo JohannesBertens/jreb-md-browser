@@ -42,6 +42,8 @@ target/tui-only/release/md-explorer
 | `w` | Open the current section in the browser in the full build |
 | Escape, `r`, `?`, `q` | Close a prompt, refresh, show help, quit |
 
+In mouse-enabled terminals, including Herdr, click folders to expand or collapse them and click a file, search result, link or callout to open it. Scroll the wheel over the document or a list. Use **Files** and **Read** to switch panes, **Find** to search filenames and **Back** to return to the previous page.
+
 On narrow terminals Tab switches between full-width panes. Headings, links, lists, tables and inline code use terminal styling. Mermaid diagrams use Unicode lines, arrows, and charts. Some details differ from the browser, including simplified C4 relationships and pie slices shown as proportional bars. If a diagram cannot render, its source stays readable. Try the [sample diagram](#example-diagram).
 
 The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG previews using colored half blocks. It shows a caption for remote or unsupported images. No remote images are fetched. Set `NO_COLOR=1` for monochrome shading. Browser handoff starts a loopback server that lasts until you quit.

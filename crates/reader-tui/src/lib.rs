@@ -6,7 +6,7 @@ mod worker;
 
 use crossterm::{
     cursor::{Hide, Show},
-    event::{self, Event, KeyEventKind},
+    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind},
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
@@ -24,13 +24,18 @@ impl Screen {
     fn enter() -> io::Result<Self> {
         enable_raw_mode()?;
         let screen = Self;
-        execute!(io::stdout(), EnterAlternateScreen, Hide)?;
+        execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture, Hide)?;
         Ok(screen)
     }
 }
 impl Drop for Screen {
     fn drop(&mut self) {
-        let _ = execute!(io::stdout(), Show, LeaveAlternateScreen);
+        let _ = execute!(
+            io::stdout(),
+            DisableMouseCapture,
+            Show,
+            LeaveAlternateScreen
+        );
         let _ = disable_raw_mode();
     }
 }
@@ -83,6 +88,7 @@ pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<
                     }
                     dirty = true
                 }
+                Event::Mouse(mouse) => dirty = app.mouse(mouse),
                 Event::Resize(..) => dirty = true,
                 _ => (),
             }
