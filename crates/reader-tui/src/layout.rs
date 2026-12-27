@@ -74,6 +74,30 @@ pub struct Page {
     pub anchors: HashMap<String, usize>,
 }
 impl Page {
+    pub fn raw(doc: &Document) -> Self {
+        let mut page = Self::default();
+        let mut source = 0;
+        for line in doc.source.split_inclusive('\n') {
+            let text = clean(&line.trim_end_matches(['\r', '\n']).replace('\t', "    "));
+            page.rows.push(Row {
+                source,
+                width: text.width(),
+                parts: vec![(Span::raw(text), None)],
+                code: true,
+            });
+            source += line.len();
+        }
+        for heading in &doc.outline {
+            page.anchors.insert(
+                heading.id.clone(),
+                page.rows
+                    .partition_point(|r| r.source <= heading.offset)
+                    .saturating_sub(1),
+            );
+        }
+        page
+    }
+
     pub fn render(
         doc: &Document,
         width: usize,

@@ -97,7 +97,27 @@ broken
   )
   await page.setViewportSize({ width: 375, height: 720 })
   await page.locator('nav').waitFor({ state: 'hidden' })
-  await page.locator('button').click()
+  const raw = page.getByRole('button', { name: 'Raw' })
+  await raw.click()
+  assert.equal(await raw.getAttribute('aria-pressed'), 'true')
+  assert.match(
+    await page.locator('.markdown-source').textContent(),
+    /<script>alert/,
+  )
+  assert.equal(await page.locator('article script,[onerror]').count(), 0)
+  assert.equal(await page.locator('article h2').isVisible(), false)
+  await raw.click()
+  await page.keyboard.down('F2')
+  await page.locator('.markdown-source').waitFor()
+  await page.keyboard.up('F2')
+  await page.locator('article h2').waitFor()
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  )
+  await page.getByRole('button', { name: 'Toggle files' }).click()
   await page.locator('nav').waitFor()
   await page.goBack()
   await page.locator('h1').waitFor()

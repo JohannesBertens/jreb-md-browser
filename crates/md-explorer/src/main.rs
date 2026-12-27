@@ -16,6 +16,9 @@ fn run() -> io::Result<()> {
             "-h" | "--help" => {
                 println!("md-explorer [tui]    Read here (default in interactive terminals)");
                 if cfg!(feature = "web") {
+                    println!(
+                        "md-explorer tui --no-open    Print the Ctrl+P link without launching a browser"
+                    );
                     println!("md-explorer web [--no-open] [--lan]    Start the web reader");
                     println!(
                         "Ctrl+P opens the current section in your browser while the TUI stays open."
@@ -45,8 +48,11 @@ fn run() -> io::Result<()> {
                     && !(io::stdin().is_terminal() && io::stdout().is_terminal()))
         }
     };
-    if !web && (lan || no_open) {
-        return Err(io::Error::other("--lan and --no-open require web mode"));
+    if !web && lan {
+        return Err(io::Error::other("--lan requires web mode"));
+    }
+    if no_open && !cfg!(feature = "web") {
+        return Err(io::Error::other("--no-open requires browser support"));
     }
     let ws = Arc::new(Workspace::open(".")?);
     if web {
@@ -79,6 +85,7 @@ fn run() -> io::Result<()> {
         let mut browser = Browser {
             ws: ws.clone(),
             session: None,
+            no_open,
         };
         reader_tui::run(ws, Some(&mut browser))
     }
@@ -87,6 +94,7 @@ fn run() -> io::Result<()> {
 }
 #[cfg(feature = "web")]
 struct Browser {
+    no_open: bool,
     ws: Arc<Workspace>,
     session: Option<(reader_web::Service, reader_web::Navigation)>,
 }
@@ -102,7 +110,9 @@ impl reader_tui::Browser for Browser {
         let (server, navigation) = self.session.as_mut().unwrap();
         navigation.set(file, fragment);
         let url = server.url(file, fragment);
-        let _ = open::that_detached(&url);
+        if !self.no_open {
+            let _ = open::that_detached(&url);
+        }
         Ok(url)
     }
 

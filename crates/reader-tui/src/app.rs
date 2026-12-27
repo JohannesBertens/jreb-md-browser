@@ -111,6 +111,7 @@ pub struct App<'a> {
     doc: Option<Document>,
     media: crate::media::Media,
     pub graphics: crate::graphics::Graphics,
+    raw: bool,
     source_mode: bool,
     position: Position,
     pending: Option<Position>,
@@ -144,6 +145,7 @@ impl<'a> App<'a> {
             graphics: Default::default(),
             doc: None,
             media: Default::default(),
+            raw: false,
             source_mode: false,
             position: Position::default(),
             pending: None,
@@ -251,6 +253,7 @@ impl<'a> App<'a> {
         if pos.file.is_empty() && !pos.fragment.is_empty() {
             pos.file = self.position.file.clone()
         }
+        self.preview(false);
         self.status = "Opening…".into();
         self.worker.submit(Job::Read(pos.file.clone()));
         self.pending = Some(pos);
@@ -259,13 +262,17 @@ impl<'a> App<'a> {
     }
     fn layout(&mut self, source: usize) {
         if let Some(doc) = &self.doc {
-            self.page = Page::render(
-                doc,
-                self.width,
-                &self.position.toggles,
-                &self.media,
-                self.source_mode,
-            );
+            self.page = if self.raw {
+                Page::raw(doc)
+            } else {
+                Page::render(
+                    doc,
+                    self.width,
+                    &self.position.toggles,
+                    &self.media,
+                    self.source_mode,
+                )
+            };
             self.top = self.page.source_row(source);
             self.left = 0;
         }
@@ -563,6 +570,29 @@ impl<'a> App<'a> {
             _ => "Enter to follow".into(),
         };
     }
+    pub fn preview(&mut self, show: bool) -> bool {
+        if self.raw == show
+            || (show
+                && (self.help
+                    || !reader_core::is_note(&self.position.file)
+                    || self.mode != Mode::Read))
+        {
+            return false;
+        }
+        if show
+            && self
+                .doc
+                .as_ref()
+                .is_some_and(|doc| doc.source.lines().nth(250_000).is_some())
+        {
+            self.status = "Raw preview limited to 250,000 lines".into();
+            return true;
+        }
+        self.raw = show;
+        self.selection = None;
+        self.layout(self.source());
+        true
+    }
     pub fn key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(M::CONTROL);
         let code = key.code;
@@ -580,6 +610,10 @@ impl<'a> App<'a> {
         }
         if interrupt {
             return false;
+        }
+        if code == K::Esc && self.raw {
+            self.preview(false);
+            return true;
         }
         if self.help {
             self.help = false;
@@ -671,7 +705,7 @@ impl<'a> App<'a> {
                 self.mode = Mode::Read;
                 self.left = 0;
             }
-            K::Char('m') if !self.media.diagrams.is_empty() => {
+            K::Char('m') if !self.raw && !self.media.diagrams.is_empty() => {
                 let anchor = self.source();
                 self.source_mode = !self.source_mode;
                 self.left = 0;
@@ -978,6 +1012,8 @@ impl<'a> App<'a> {
             self.targets
                 .push((Rect::new(0, h - 1, 6, 1), Target::Button(K::Char('y'))));
             "[Copy]  Ctrl+C / y   Esc cancel"
+        } else if self.raw && !overlay {
+            " Raw Markdown   Esc return   ← → pan"
         } else if !overlay && !self.media.diagrams.is_empty() {
             if self.source_mode {
                 " m diagram   ←→ pan   ? help   q quit"
@@ -989,7 +1025,7 @@ impl<'a> App<'a> {
         } else if w < 70 || (self.browser.is_some() && w < 83) {
             " Tab panes  / find  ? help  q quit"
         } else {
-            " Tab panes  [] links  Enter open  / files  Ctrl+F text  ? help  q quit"
+            " Tab panes  [] links  Enter open  / files  Ctrl+F text  F2 raw  ? help  q quit"
         };
         let mut footer = Line::styled(keys, accent());
         let preview = "  Ctrl+P web";
@@ -1012,6 +1048,7 @@ impl<'a> App<'a> {
                 " Ctrl+F      Search contents",
                 " o           Outline",
                 " b           Backlinks",
+                " F2          Hold for raw Markdown",
                 " m           Diagram / source",
                 " r           Refresh",
                 " Esc         Dismiss",

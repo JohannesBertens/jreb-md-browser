@@ -9,7 +9,7 @@ const input = finder.querySelector('input')
 const results = document.querySelector('#results')
 const outline = document.querySelector('#outline')
 const backlinks = document.querySelector('#backlinks')
-const button = document.querySelector('main button')
+const button = document.querySelector('button[aria-controls=files]')
 const narrow = matchMedia('(max-width: 720px)')
 const encodePath = (path) =>
   path.split('/').map(encodeURIComponent).join('/').replace(/^~\//, '%7E/')
@@ -391,12 +391,13 @@ window.addEventListener('hashchange', scrollToFragment)
 // Map document bytes to the rendered tops of visible Markdown blocks.
 // Interpolate inside a wrapped paragraph or a tall block.
 function scrollMap(length) {
-  let points
+  let points, raw
   new ResizeObserver(() => {
     points = null
   }).observe(article)
   return (value, axis) => {
-    if (!points) {
+    if (!points || raw !== article.classList.contains('raw')) {
+      raw = article.classList.contains('raw')
       points = [[0, 0]]
       for (const node of article.querySelectorAll('[data-source]')) {
         const offset = Number(node.dataset.source)
@@ -424,7 +425,7 @@ function scrollMap(length) {
 }
 
 // Only the browser opened from the terminal has a navigation stream.
-function syncPage(file, length) {
+function syncPage(file, length, map) {
   const endpoint = api + 'navigation'
   const client = crypto.randomUUID()
   const opened = length !== undefined
@@ -433,7 +434,6 @@ function syncPage(file, length) {
     followed = false,
     lastY = scrollY,
     generation = 0
-  const map = opened && scrollMap(length)
   function stop() {
     generation++
     clearTimeout(timer)
@@ -510,11 +510,16 @@ function syncPage(file, length) {
     }, 50)
   }
   if (opened) window.addEventListener('scroll', share)
-  return (restore) => {
-    if (followed) return
-    restore()
-    if (location.hash) lastY = scrollY
-    else share()
+  return {
+    reflow() {
+      lastY = scrollY
+    },
+    restore(restore) {
+      if (followed) return
+      restore()
+      if (location.hash) lastY = scrollY
+      else share()
+    },
   }
 }
 
@@ -551,8 +556,84 @@ async function read() {
   const payload = await response.json()
   renderArticle(payload)
   enableBacklinks(file)
-  const synced = index.sync && syncPage(file, payload.length)
-  await restorePosition(synced)
+  const map = scrollMap(payload.length)
+  const synced = index.sync && syncPage(file, payload.length, map)
+  enableSource(payload.source, map, synced?.reflow)
+  await restorePosition(synced?.restore)
+}
+
+function enableSource(source, map, reflow) {
+  const toggle = document.querySelector('#raw')
+  const pre = document.createElement('pre')
+  pre.className = 'markdown-source'
+  toggle.hidden = false
+  let pinned = false,
+    held = false,
+    previousY,
+    previewY
+  function show() {
+    const raw = pinned || held
+    if (raw === article.classList.contains('raw')) return
+    const y = scrollY
+    const offset = map(y, 1)
+    if (!pre.isConnected) {
+      // Keep UTF-8 scroll anchors without creating a DOM node for every line.
+      const encoder = new TextEncoder()
+      let start = 0
+      const chunks =
+        source.length > 1024 * 1024
+          ? /[\s\S]{1,2048}/gu
+          : /(?:[^\n]*\n){1,16}|[^\n]+$/g
+      for (const [chunk] of source.matchAll(chunks)) {
+        const span = document.createElement('span')
+        span.dataset.source = start
+        span.textContent = chunk
+        pre.append(span)
+        start += encoder.encode(chunk).length
+      }
+      article.append(pre)
+    }
+    toggle.setAttribute('aria-pressed', String(raw))
+    article.classList.toggle('raw', raw)
+    if (raw) previousY = y
+    scrollTo(0, !raw && y === previewY ? previousY : map(offset, 0))
+    if (raw) previewY = scrollY
+    reflow?.()
+  }
+  toggle.onclick = () => {
+    pinned = !pinned
+    show()
+  }
+  window.addEventListener('keydown', (e) => {
+    if (
+      e.key !== 'F2' ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.repeat ||
+      e.target.closest('input,textarea,select,[contenteditable]')
+    )
+      return
+    e.preventDefault()
+    held = true
+    show()
+  })
+  function release() {
+    held = false
+    show()
+  }
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'F2') release()
+  })
+  window.addEventListener('blur', release)
+  window.addEventListener(
+    'hashchange',
+    () => {
+      pinned = false
+      release()
+    },
+    true,
+  )
 }
 
 function renderArticle(payload) {

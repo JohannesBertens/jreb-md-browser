@@ -71,6 +71,7 @@ impl Worker {
                                 Reference::new(file.clone(), String::new(), false, true);
                             image.dest = Destination::Asset(file.clone());
                             Ok(Document {
+                                source: "".into(),
                                 file: file.clone(),
                                 revision: cat.revision,
                                 root: Node::new(Kind::Ref(image), 0..0),

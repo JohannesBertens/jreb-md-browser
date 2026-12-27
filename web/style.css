@@ -589,3 +589,29 @@ article {
     padding: 0.4rem;
   }
 }
+
+#raw {
+  flex: none;
+  margin-left: 0;
+  border: 1px solid var(--rule);
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+}
+#raw[hidden],
+article.raw > :not(.markdown-source),
+article:not(.raw) > .markdown-source {
+  display: none;
+}
+#outline[hidden] + #raw {
+  margin-left: auto;
+}
+#raw[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--paper);
+}
+.markdown-source {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}

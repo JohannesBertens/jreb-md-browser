@@ -197,6 +197,7 @@ impl Workspace {
             }
             let (root, outline) = parse(&source)?;
             let d = Document {
+                source: source.into(),
                 root,
                 outline,
                 file: file.to_owned(),

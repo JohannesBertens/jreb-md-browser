@@ -81,6 +81,7 @@ pub struct Heading {
 }
 #[derive(Clone, Debug)]
 pub struct Document {
+    pub source: std::sync::Arc<str>,
     pub file: String,
     pub revision: u64,
     pub root: Node,

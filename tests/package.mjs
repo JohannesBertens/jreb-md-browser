@@ -53,7 +53,7 @@ try {
     assert.equal(result.status, 1)
     assert.match(
       result.stderr,
-      /interactive terminal|require web mode|Invalid argument/,
+      /interactive terminal|requires web mode|Invalid argument/,
     )
   }
   if (process.env.MD_TEST_PTY)

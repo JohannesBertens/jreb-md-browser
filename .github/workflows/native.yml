@@ -1,8 +1,15 @@
 name: md-explorer
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'PRODUCT.md', 'DESIGN.md', 'docs/**', 'mkdocs.yml', 'Formula/**', '.github/workflows/pages.yml', 'packaging/docs.sh']
+  pull_request:
+    paths-ignore: ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'PRODUCT.md', 'DESIGN.md', 'docs/**', 'mkdocs.yml', 'Formula/**', '.github/workflows/pages.yml', 'packaging/docs.sh']
+  workflow_dispatch:
 concurrency:
   group: md-explorer-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 permissions:
   contents: read
 jobs:
@@ -11,34 +18,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
+        # Routine changes use one runner. Tags and manual previews build every platform.
+        os: ${{ fromJSON((github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","macos-15","macos-15-intel","windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: rustup default stable
-      - name: Build without browser assets
-        run: cargo build --locked --release -p md-explorer --no-default-features --target-dir target/tui-only
-      - name: Smoke-test the terminal-only command
-        shell: bash
-        run: |
-          cli=target/tui-only/release/md-explorer
-          "$cli" --version
-          if "$cli" web; then exit 1; fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          name: terminal-${{ matrix.os }}
-          path: |
-            target/tui-only/release/md-explorer
-            target/tui-only/release/md-explorer.exe
-          if-no-files-found: error
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --omit=optional
       - name: Test the Rust workspace
+        if: runner.os == 'Linux'
         run: cargo test --release --workspace --locked
       - name: Build the standalone web and terminal binary
         run: cargo build --release --locked -p md-explorer
@@ -47,30 +44,30 @@ jobs:
         run: npm pack ./dist/native ./dist/launcher
       - name: Check offline installation
         run: npm run test:package
-      - name: Install Chromium
-        shell: bash
-        run: |
-          if [[ $RUNNER_OS == Linux ]]; then npx playwright install-deps chromium; fi
-          npx playwright install chromium
-      - name: Test the browser with Playwright
-        run: npm test
-      - name: Check formatting and Rust warnings
-        if: runner.os == 'Linux'
-        run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Exercise both binaries in a pseudo-terminal
-        if: runner.os != 'Windows'
+      - name: Check native graphics and terminal navigation
+        if: runner.os != 'Windows' && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
         run: |
           python3 -m venv "$RUNNER_TEMP/pty"
           source "$RUNNER_TEMP/pty/bin/activate"
-          pip install pexpect pyte
+          pip install pexpect==4.9.0 pyte==0.8.2
           python tests/graphics.py target/release/md-explorer
-          python tests/terminal.py target/tui-only/release/md-explorer --only
-          args=()
-          if [[ $RUNNER_OS == Linux ]]; then args+=(--browser); fi
-          python tests/terminal.py target/release/md-explorer "${args[@]}"
-          MD_TEST_PTY=1 npm run test:package
+          python tests/terminal.py target/release/md-explorer
+      - name: Build terminal-only previews using the same Cargo dependencies
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          cargo build --locked --release -p md-explorer --no-default-features
+          cli=target/release/md-explorer
+          "$cli" --version
+          if "$cli" web; then exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: terminal-${{ matrix.os }}
+          path: |
+            target/release/md-explorer
+            target/release/md-explorer.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: md-explorer-${{ matrix.os }}

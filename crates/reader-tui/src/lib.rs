@@ -32,11 +32,21 @@ impl Screen {
         enable_raw_mode()?;
         let screen = Self;
         execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture, Hide)?;
+        #[cfg(unix)]
+        execute!(
+            io::stdout(),
+            event::PushKeyboardEnhancementFlags(
+                event::KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+                    | event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+            )
+        )?;
         Ok(screen)
     }
 }
 impl Drop for Screen {
     fn drop(&mut self) {
+        #[cfg(unix)]
+        let _ = execute!(io::stdout(), event::PopKeyboardEnhancementFlags);
         let _ = execute!(
             io::stdout(),
             DisableMouseCapture,
@@ -84,6 +94,9 @@ pub fn run(ws: Arc<Workspace>, browser: Option<&mut dyn Browser>) -> io::Result<
         }
         if event::poll(Duration::from_millis(32))? {
             match event::read()? {
+                Event::Key(key) if key.code == event::KeyCode::F(2) => {
+                    dirty |= app.preview(key.kind != KeyEventKind::Release);
+                }
                 Event::Key(key) if key.kind != KeyEventKind::Release => {
                     #[cfg(unix)]
                     if key.modifiers.contains(event::KeyModifiers::CONTROL)

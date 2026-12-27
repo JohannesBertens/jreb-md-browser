@@ -102,7 +102,7 @@ fn route(site: &Site, uri: &str) -> Option<Response> {
             });
             let html = render(&doc, hit);
             return Some(json_response(if v2 {
-                json!({"revision":doc.revision,"outline":doc.outline,"length":doc.root.span.end,"html":html})
+                json!({"revision":doc.revision,"outline":doc.outline,"length":doc.root.span.end,"html":html,"source":doc.source.as_ref()})
             } else {
                 json!(html)
             }));

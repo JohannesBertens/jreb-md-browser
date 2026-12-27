@@ -21,10 +21,10 @@ fixtures = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 class Session:
-    def __init__(self, path, width=105, height=28):
+    def __init__(self, path, width=105, height=28, args=None):
         self.p = pexpect.spawn(
             binary,
-            [],
+            args or [],
             cwd=str(path),
             dimensions=(height, width),
             env=dict(os.environ, TERM="xterm-256color", NO_COLOR="1"),
@@ -93,7 +93,7 @@ if handoff:
     (sample / "Scroll.md").write_text(
         "# Scrolling\n\n" + "".join(f"Passage {i:03d} with a little extra text to wrap on small screens.\n\n" for i in range(100)) + '![waiting](https://slow.invalid/image.png)'
     )
-s = Session(sample if handoff else fixtures)
+s = Session(sample, args=["tui", "--no-open"]) if handoff else Session(fixtures)
 s.wait("Field guide")
 assert "# Field guide" not in "\n".join(s.screen.display)
 s.wait("═")
@@ -222,6 +222,13 @@ with tempfile.TemporaryDirectory() as d:
     s = Session(d, 50, 16)
     s.wait("Clean")
     assert danger not in s.output
+    s.key("\033OQ", "# Clean")
+    s.wait("Raw Markdown")
+    assert danger not in s.output
+    s.key("\033[1;1:3Q", "Tab panes")
+    assert "# Clean" not in "\n".join(s.screen.display)
+    s.key("\033OQ", "# Clean")
+    s.key("\033", "Tab panes")
     Path(d, "Next.md").write_text("# Replacement")
     Path(d, "README.md").unlink()
     s.key("r", "Replacement")

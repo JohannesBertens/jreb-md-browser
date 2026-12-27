@@ -4,6 +4,8 @@ The five reading features below are available in both native modes of **md-explo
 
 ## What comes next
 
+See the [editing and optional Vim navigation proposal](Editing.md) for the read-only reader’s possible next steps.
+
 These are proposed follow-up checks and improvements. The five sections below describe the shipped behavior they build on.
 
 1. **Check the same journey in both readers.** Open a project README and a personal note. Follow a wiki link to the second of two identically named headings. Compare the resolved path, heading ID and return position. Add any disagreement to the shared fixture and test it in both Playwright and a pseudo-terminal.

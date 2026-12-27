@@ -8,7 +8,7 @@ Fork the repository for a pull request. Clone your fork, create a branch and fol
 
 ```sh
 git switch -c fix/reader-navigation
-npm ci
+npm ci --omit=optional
 cargo build --release --locked -p md-explorer
 (cd fixtures && ../target/release/md-explorer tui)
 ```
@@ -29,9 +29,9 @@ Read the [architecture guide](docs/Architecture.md) before changing behavior sha
 
 ## Test your change
 
-Add a regression test that fails before the fix. Run the relevant [development checks](README.md#development) and rebuild the release executable before browser tests. For changes to synchronization, run the terminal test with `--browser`. For an installer change, set `MD_EXPLORER_INSTALL_DIR` to an empty temporary directory and verify the installed version. Check that a bad checksum leaves the previous binary intact.
+Add a regression test that fails before the fix. Follow the [development setup](README.md#development) and run `./scripts/check.sh` before committing and pushing. The same result covers both steps when the tested tree is unchanged. The suite includes paired browser and terminal tests. For an installer change, set `MD_EXPLORER_INSTALL_DIR` to an empty temporary directory and verify the installed version. Check that a bad checksum leaves the previous binary intact.
 
-To build the documentation, install MkDocs 1.6.1 and run `sh packaging/docs.sh` from the repository root. Serve the result with `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site`. Edit the source Markdown. The generated site stays under `dist/`.
+To build the documentation, run `./scripts/setup.sh` once and then `PATH="$PWD/target/checks/bin:$PATH" sh packaging/docs.sh` from the repository root. Serve the result with `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site`. Edit the source Markdown. The generated site stays under `dist/`.
 
 ## Working with coding agents
 

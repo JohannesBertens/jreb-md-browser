@@ -99,7 +99,7 @@ npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/ref
 
 ### Preview builds
 
-To try unreleased changes without a compiler, sign in to GitHub and open a successful [Actions run on main](https://github.com/JohannesBertens/jreb-md-browser/actions?query=branch%3Amain+is%3Asuccess). These temporary builds expire. For a stable installation use the release archives above.
+To try unreleased changes without a compiler, sign in to GitHub and open a successful [native build](https://github.com/JohannesBertens/jreb-md-browser/actions/workflows/native.yml). Routine builds provide Linux packages. Choose a manual run for all four platforms and terminal-only previews. These temporary builds expire. For a stable installation use the release archives above.
 
 1. Under **Artifacts**, download the full build for your system. Choose `md-explorer-macos-15` for Apple silicon, `md-explorer-macos-15-intel` for Intel Macs, `md-explorer-ubuntu-24.04` for Linux x64 or `md-explorer-windows-2025` for Windows x64. The smaller `terminal-*` artifacts omit browser support.
 2. Unzip the artifact. Extract the **platform-specific** archive inside it, for example `tar -xzf jreb-md-browser-darwin-arm64-0.5.0.tgz` on Apple silicon.
@@ -120,6 +120,7 @@ The following controls describe **v0.5.0**. Run `md-explorer --help` for the opt
 | --- | --- |
 | `md-explorer` | Starts the terminal reader in an interactive shell, including Herdr. Redirected input or output selects web mode. |
 | `md-explorer tui` | Opens the terminal reader explicitly. Requires an interactive terminal. |
+| `md-explorer tui --no-open` | On main, Ctrl+P prints the paired URL without launching the system browser. |
 | `md-explorer web` | Starts an independent local server and opens the browser. |
 | `md-explorer web --no-open` | Prints the local address without launching a browser. |
 | `md-explorer web --lan --no-open` | Prints network addresses. Anyone who can reach the port can read the files. See [Local access](#local-access). |
@@ -131,6 +132,10 @@ The following controls describe **v0.5.0**. Run `md-explorer --help` for the opt
 3. Press **Ctrl+P** again to reopen the browser on the same server. Press **q** in the terminal to quit and stop the server.
 
 Search prompts, horizontal scrolling and text selection stay local. For a separate reading session, run `md-explorer web` in another shell. Stop that server with **Ctrl+C**.
+
+### View raw Markdown
+
+On `main` after v0.5.0, hold **F2** while reading to see the original Markdown. Release to return to the rendered page. In terminals without key-release reporting, press **Esc** to return. The terminal preview supports up to 250,000 lines. In the browser, click **Raw** at the top right to keep the source visible and click it again to return. This view is read-only. The other reader keeps its own display mode.
 
 ### Terminal controls
 
@@ -224,7 +229,7 @@ Use this route to build the latest changes on `main`. Install [Git](https://git-
 ```sh
 git clone https://github.com/JohannesBertens/jreb-md-browser.git
 cd jreb-md-browser
-npm ci
+npm ci --omit=optional
 cargo build --release --locked -p md-explorer
 ```
 
@@ -263,28 +268,13 @@ target/tui-only/release/md-explorer
 
 See [Contributing](CONTRIBUTING.md) for the project layout, coding agent guidance and pull request checklist.
 
-After building both variants, run the checks below from the repository root. Browser tests use the release executable unless you set `MD_BINARY`. Use `npm start` to rebuild and run the full reader during development.
+Before committing or pushing, run the local suite on macOS, Linux or WSL. Install Rust via rustup, Node.js 22+ with npm, Python 3 with venv and pip, actionlint and ShellCheck. See [AGENTS.md](https://github.com/JohannesBertens/jreb-md-browser/blob/main/AGENTS.md) for the full checklist.
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --release --workspace --locked
-npx playwright install chromium
-npm test
-npm run stage
-npm run test:package
+./scripts/setup.sh  # First checkout and dependency changes
+./scripts/check.sh  # Before commit and push
 ```
 
-On macOS or Linux, run the pseudo-terminal and offline launcher tests in a Python virtual environment. Add `--browser` to the full terminal test to check two-way synchronization. That option also opens your system browser.
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install pexpect pyte
-python tests/graphics.py target/release/md-explorer
-python tests/terminal.py target/release/md-explorer
-python tests/terminal.py target/tui-only/release/md-explorer --only
-MD_TEST_PTY=1 npm run test:package
-```
+The check script builds both variants with shared Cargo dependencies and leaves the full reader in `target/release`. It runs Rust, browser, sync, terminal and offline installation tests. Use `npm start` to rebuild and run the full reader during development.
 
 See [Architecture](docs/Architecture.md) for parsing, rendering and performance, [Next steps](docs/Next%20steps.md) for feature plans and [Releasing](docs/Releasing.md) for distribution checks.

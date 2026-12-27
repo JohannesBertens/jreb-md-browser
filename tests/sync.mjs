@@ -81,6 +81,12 @@ try {
           .top - 16,
       ) < 5,
   )
+  const before = await page.evaluate(() => scrollY)
+  await page.keyboard.down('F2')
+  await page.locator('.markdown-source').waitFor()
+  assert.equal(await mirror.locator('article p').first().isVisible(), true)
+  await page.keyboard.up('F2')
+  assert.equal(await page.evaluate(() => scrollY), before)
   console.log('Browser scrolled')
   for (const tab of [page, mirror]) {
     await tab.waitForFunction(
