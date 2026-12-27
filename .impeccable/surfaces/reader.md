@@ -1,8 +1,12 @@
 # Reader
 
-Mode is Read.
+Mode is Read. Both interfaces are read-only views of the Rust workspace.
 
-## Direction contract
+## Terminal reader
+
+Use Ratatui cell widths, a compact tree and an article pane. At less than 80 columns switch panes with Tab or Files and Read. Keep keyboard navigation available alongside mouse controls. Highlight dragged text and expose Copy in the footer.
+
+## Browser direction contract
 
 - THESIS — Pair the rhythm of a paperback with direct folder navigation.
 - OWN-WORLD — Warm linen index, dark brown ink, ochre selection, serif text and compact sans file names.

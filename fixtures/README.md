@@ -14,3 +14,6 @@ Try [the guide](notes/Guide.md) again.
 | --- | ---: |
 | / | Find |
 | o | Outline |
+| b | Backlinks |
+
+Open this folder with `md-explorer web` or `md-explorer tui`. Both readers follow the link above to the same section. In the terminal, drag over this sentence and choose **Copy**.

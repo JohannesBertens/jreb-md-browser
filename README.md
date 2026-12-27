@@ -1,6 +1,8 @@
 # jreb-md-browser
 
-Browse project documentation or personal notes in your browser or terminal. Both native readers use the same Rust library to parse Markdown, follow links, search text and find backlinks. Everything runs locally.
+Use **md-explorer** to browse project documentation or personal notes in your browser or terminal. Both native readers use the same Rust library to parse Markdown, follow links, search text and find backlinks. Documents stay on disk. The browser can load remote images.
+
+The [architecture guide](docs/Architecture.md) shows how `reader-core` supplies documents to `reader-web` and `reader-tui`. The [field guide](fixtures/README.md) is a small example you can open in either reader.
 
 ## Getting started
 
@@ -44,6 +46,8 @@ target/tui-only/release/md-explorer
 
 In mouse-enabled terminals, including Herdr, click folders to expand or collapse them and click a file, search result, link or callout to open it. Scroll the wheel over the document or a list. Use **Files** and **Read** to switch panes, **Find** to search filenames and **Back** to return to the previous page.
 
+**Copy text** by dragging across the visible article, then clicking **Copy** or pressing `y` or Ctrl+C. Escape clears the selection. With no selection Ctrl+C quits. Copy preserves visible line breaks and excludes the file tree. Herdr forwards the OSC 52 request to your outer terminal, which must allow clipboard writes.
+
 On narrow terminals Tab switches between full-width panes. Headings, links, lists, tables and inline code use terminal styling. Mermaid diagrams use Unicode lines, arrows, and charts. Some details differ from the browser, including simplified C4 relationships and pie slices shown as proportional bars. If a diagram cannot render, its source stays readable. Try the [sample diagram](#example-diagram).
 
 The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG previews using colored half blocks. It shows a caption for remote or unsupported images. No remote images are fetched. Set `NO_COLOR=1` for monochrome shading. Browser handoff starts a loopback server that lasts until you quit.
@@ -68,20 +72,21 @@ The reader opens the root README first, falling back to the first Markdown file.
 | --- | --- |
 | Documents | .md, .markdown and .mdown |
 | GitHub Flavored Markdown | Tables, task lists, strikethrough and fenced code |
-| Images | Relative paths, root paths and web URLs |
+| Images | Local paths in both readers, remote URLs in the browser |
 | Diagrams | Fenced Mermaid blocks |
 
 ### Example diagram
 
 ```mermaid
 flowchart LR
-  Folder --> Index
-  Index --> Document
-  Document --> Image
-  Document --> Diagram
+  Folder --> Core[reader-core]
+  Core --> Web[reader-web]
+  Core --> TUI[reader-tui]
+  Web --> Browser
+  TUI --> Terminal
 ```
 
-## Finding a page
+## Finding a page in the browser
 
 Press `/` to focus the file finder. Type a filename or part of its path. Use the arrow keys to select a result, Enter to open it and Escape to return. **Contents** searches the text of the documents and shows up to 200 matches with excerpts. Use your browser’s Find shortcut within the current page.
 
@@ -102,7 +107,7 @@ The reader tries the current folder and then the root. A unique filename also wo
 A YAML mapping between `---` lines at the start of a file opens as **Properties**. The reader accepts up to 16,384 UTF-16 code units using a restricted YAML schema. Note, tip and warning callouts support nested Markdown. Append `-` for a collapsed callout or `+` for an expanded one.
 
 > [!TIP]- Keyboard navigation
-> Press **Tab** to focus a folder, the page outline or a callout, then **Enter** to toggle it.
+> In the browser, press **Tab** to focus a folder, the page outline or a callout, then **Enter** to toggle it. In the terminal, press **Tab** to switch panes and `]` to select the next link or disclosure.
 
 ## Local access
 
@@ -131,4 +136,4 @@ npm run stage
 MD_TEST_PTY=1 node tests/package.mjs
 ```
 
-See [Architecture](docs/Architecture.md) for shared behavior, adapter responsibilities, benchmarks and release checks. [Next steps](docs/Next%20steps.md) records the original feature research and acceptance criteria.
+See [Architecture](docs/Architecture.md) for shared behavior, adapter responsibilities, benchmarks and release checks. [Next steps](docs/Next%20steps.md) connects the original feature research to both readers and lists release checks.

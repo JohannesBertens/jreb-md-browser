@@ -2,6 +2,7 @@ mod app;
 mod diagram;
 mod layout;
 mod media;
+mod selection;
 mod worker;
 
 use crossterm::{

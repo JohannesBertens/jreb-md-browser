@@ -695,7 +695,7 @@ mod tests {
             .unwrap()
             .read("README.md")
             .unwrap();
-        for (width, expected) in [(14, "Action: Find"), (72, "o   │ Outline")] {
+        for (width, expected) in [(14, "Action: Find"), (72, "o   │   Outline")] {
             let page = Page::render(&doc, width, &HashSet::new(), &Media::default(), false);
             let mut buf = Buffer::empty(Rect::new(0, 0, width as u16, page.rows.len() as u16));
             Paragraph::new(page.rows.iter().map(|r| r.line(None)).collect::<Vec<_>>())
@@ -746,10 +746,15 @@ mod tests {
         link.children.push(bold);
         for width in [9, 40, 90] {
             let page = Page::render(&doc, width, &HashSet::new(), &Media::default(), false);
+            let mut selected = String::new();
             for row in &page.rows {
                 let mut column = 0;
-                for span in row.line(Some(0)).spans {
-                    let linked = span.style.add_modifier.contains(Modifier::REVERSED);
+                for (span, plain) in row.line(Some(0)).spans.iter().zip(row.line(None).spans) {
+                    let linked = span.style != plain.style;
+                    if linked {
+                        assert!(span.style.add_modifier.contains(Modifier::REVERSED));
+                        selected.push_str(&span.content);
+                    }
                     for _ in 0..span.width() {
                         assert_eq!(row.action_at(column) == Some(0), linked);
                         column += 1;
@@ -757,13 +762,6 @@ mod tests {
                 }
                 assert_eq!(row.action_at(column), None);
             }
-            let selected = page
-                .rows
-                .iter()
-                .flat_map(|r| r.line(Some(0)).spans)
-                .filter(|s| s.style.add_modifier.contains(Modifier::REVERSED))
-                .map(|s| s.content.into_owned())
-                .collect::<String>();
             assert!(selected.ends_with(&"e\u{301}東京👩‍💻".repeat(4)));
             assert!(page.rows.iter().all(|r| r.line(None).width() <= width));
         }

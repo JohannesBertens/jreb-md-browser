@@ -1,6 +1,7 @@
 use crate::{
     Handoff,
     layout::{Action, Page, accent, clean},
+    selection::Selection,
     worker::{Answer, Job, Worker},
 };
 use crossterm::event::{
@@ -103,6 +104,7 @@ enum Target {
 
 pub struct App {
     targets: Vec<(Rect, Target)>,
+    selection: Option<Selection>,
     folder: String,
     catalog: Arc<Catalog>,
     worker: Worker,
@@ -133,6 +135,7 @@ impl App {
     pub fn new(ws: Arc<Workspace>, web: bool) -> Self {
         let mut a = Self {
             targets: Vec::new(),
+            selection: None,
             folder: ws.folder.clone(),
             catalog: ws.catalog(),
             worker: Worker::start(ws),
@@ -471,7 +474,19 @@ impl App {
     pub fn key(&mut self, key: KeyEvent, handoff: &mut Option<&mut Handoff>) -> bool {
         let ctrl = key.modifiers.contains(M::CONTROL);
         let code = key.code;
-        if ctrl && code == K::Char('c') {
+        let interrupt = ctrl && code == K::Char('c');
+        if let Some(selection) = self.selection.take()
+            && !selection.text.is_empty()
+            && (interrupt || code == K::Char('y'))
+        {
+            let command = crossterm::clipboard::CopyToClipboard::to_clipboard_from(selection.text);
+            self.status = match crossterm::execute!(std::io::stdout(), command) {
+                Ok(()) => "Sent to terminal clipboard".into(),
+                Err(error) => format!("Copy failed — {error}"),
+            };
+            return true;
+        }
+        if interrupt {
             return false;
         }
         if self.help {
@@ -624,7 +639,25 @@ impl App {
         true
     }
     pub fn mouse(&mut self, event: MouseEvent) -> bool {
+        let (x, y) = (event.column, event.row);
         let click = match event.kind {
+            MouseEventKind::Drag(MouseButton::Left) => {
+                let Some(selection) = self.selection.as_mut() else {
+                    return false;
+                };
+                selection.extend(x, y);
+                return true;
+            }
+            MouseEventKind::Up(MouseButton::Left) => {
+                let Some(selection) = self.selection.as_mut() else {
+                    return false;
+                };
+                if selection.extend(x, y) {
+                    return true;
+                }
+                self.selection = None;
+                true
+            }
             MouseEventKind::Down(MouseButton::Left) => true,
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => false,
             _ => return false,
@@ -633,7 +666,6 @@ impl App {
             self.help = !click;
             return click;
         }
-        let (x, y) = (event.column, event.row);
         let Some(&(rect, target)) = self
             .targets
             .iter()
@@ -660,6 +692,12 @@ impl App {
             }
             Target::Reader => {
                 self.mode = Mode::Read;
+                if click && matches!(event.kind, MouseEventKind::Down(_)) {
+                    self.selection = Some(Selection::new(rect, x, y));
+                    self.position.focus = None;
+                    self.status.clear();
+                    return true;
+                }
                 if click {
                     self.position.focus = self
                         .page
@@ -699,6 +737,7 @@ impl App {
         let area = frame.area();
         let (w, h) = (area.width, area.height);
         if h < 5 || w < 12 {
+            self.selection = None;
             frame.render_widget("Resize", area);
             return;
         }
@@ -764,6 +803,9 @@ impl App {
         }
         if !overlay && (wide || self.mode == Mode::Read) {
             let reader = Rect::new(side + 2, 1, w - side - 3, h - 3);
+            if self.selection.as_ref().is_some_and(|s| s.area != reader) {
+                self.selection = None;
+            }
             self.targets.push((reader, Target::Reader));
             self.left = self
                 .left
@@ -782,6 +824,9 @@ impl App {
                     line,
                     Rect::new(reader.x, reader.y + i as u16, reader.width, 1),
                 );
+            }
+            if let Some(selection) = &mut self.selection {
+                selection.highlight(frame.buffer_mut());
             }
         }
         if overlay {
@@ -822,7 +867,11 @@ impl App {
             format!(" {}", self.status)
         };
         frame.render_widget(Line::from(clean(&status)).dim(), Rect::new(0, h - 2, w, 1));
-        let keys = if !overlay && !self.media.diagrams.is_empty() {
+        let keys = if self.selection.as_ref().is_some_and(|s| !s.text.is_empty()) {
+            self.targets
+                .push((Rect::new(0, h - 1, 6, 1), Target::Button(K::Char('y'))));
+            "[Copy]  Ctrl+C / y   Esc cancel"
+        } else if !overlay && !self.media.diagrams.is_empty() {
             if self.source_mode {
                 " m diagram   ←→ pan   ? help   q quit"
             } else {
@@ -840,6 +889,7 @@ impl App {
             frame.render_widget(ratatui::widgets::Clear, area);
             let mut help = vec![
                 " md-explorer",
+                " Drag        Select text, then Ctrl+C or y",
                 " Tab         Files / reading",
                 " ↑ ↓         Move or scroll",
                 " ← →         Pan diagrams and code",

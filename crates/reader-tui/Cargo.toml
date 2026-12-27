@@ -8,7 +8,7 @@ publish.workspace = true
 reader-core = {path="../reader-core"}
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29"] }
 open="5"
-crossterm = "0.29"
+crossterm = { version = "0.29", features = ["osc52"] }
 unicode-width="0.2"
 unicode-segmentation="1"
 mermaid-text = { git = "https://github.com/leboiko/markdown-reader.git", rev = "9bb3c721dc770aa76911ae34b463fefdd4c9043c", default-features = false }

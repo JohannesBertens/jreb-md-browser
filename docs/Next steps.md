@@ -1,8 +1,15 @@
 # Next steps
 
-The first version opens a local folder, reveals the current file, and renders ordinary Markdown links, pictures and diagrams. The reader now makes it easier to **find a note and follow its references** without changing anything on disk.
+The five reading features below are available in both native modes of **md-explorer**. The [architecture guide](Architecture.md) explains how the Rust workspace shares them. Start with the [README](../README.md) for a tour.
 
-All five features below are implemented. The original implementation plan and acceptance tests are preserved here. Try the reader with the [project README](../README.md).
+## What comes next
+
+These are proposed follow-up checks and improvements. The five sections below describe the shipped behavior they build on.
+
+1. **Check the same journey in both readers.** Open a project README and a personal note. Follow a wiki link to the second of two identically named headings. Compare the resolved path, heading ID and return position. Add any disagreement to the shared fixture and test it in both Playwright and a pseudo-terminal.
+2. **Make large folders easier to measure.** Run the native benchmark with 20 and 2,000 files, then change one file and repeat a search. Record cold and warm timings separately. Check that renaming a target also updates links in otherwise unchanged files.
+3. **Exercise terminal compatibility.** Try a narrow Herdr pane and a wide local terminal. Check pictures in color and monochrome, inspect diagram source with `m`, drag over a link and copy it. Verify the pasted text in a separate application with clipboard access enabled.
+4. **Verify distribution.** Install each staged platform package with its matching launcher. After publishing the platform packages, test the launcher from a clean directory before promoting it. Check both browser startup and `tui`.
 
 ## Features
 
@@ -14,21 +21,17 @@ All five features below are implemented. The original implementation plan and ac
 | 4 | Why does this note look different here? | Properties and callouts |
 | 5 | Who refers to this decision? | Content search and backlinks |
 
-[Obsidian’s reading view](https://obsidian.md/help/edit-and-read) and [file explorer](https://obsidian.md/help/plugins/file-explorer) are the model for keeping the source folder visible while reading. [Joplin’s Markdown viewer](https://joplinapp.org/help/apps/markdown/) also shows how much you can do with standard Markdown and fenced diagrams. Keep those formats working as each extension lands.
+[Obsidian’s reading view](https://obsidian.md/help/edit-and-read) and [file explorer](https://obsidian.md/help/plugins/file-explorer) are the model for keeping the source folder visible while reading. [Joplin’s Markdown viewer](https://joplinapp.org/help/apps/markdown/) also shows how much you can do with standard Markdown and fenced diagrams. The shared parser keeps ordinary Markdown available alongside these extensions.
 
 ## 1. Find a file
 
-Start with the [quick switcher](https://obsidian.md/help/plugins/quick-switcher). Someone who remembers “deployment” should be able to open the right page without expanding every folder.
-
-- Add a **Find files** input above the index. Pressing `/` outside an input should open the index and focus the field. Keep the browser’s native Find shortcut available.
-- Filter the existing file list in memory. Rank exact filename matches first, then prefixes, then matches elsewhere in the path. Show the parent directory when two files share a name.
-- Use arrow keys and Enter to follow a result. Escape restores the previous tree, scroll position and keyboard focus. A miss should show the query and a clear action.
+The [quick switcher](https://obsidian.md/help/plugins/quick-switcher) inspired a shortcut for opening a note without expanding every folder. Press `/` in either reader or click **Find** in the terminal. The Rust catalog ranks filenames and paths. Parent directories distinguish identical names. Use arrows and Enter to open a match or Escape to return.
 
 **Acceptance test.** Put `deploy.md` in both `api/` and `web/`. Search for “dep”, choose the second match with the keyboard and verify its parent expands. On a phone, the index should close after selection.
 
 ## 2. Resolve local references
 
-[Obsidian’s internal links](https://obsidian.md/help/links) support note names, display labels and section targets. Its [embed syntax](https://obsidian.md/help/embeds) also covers pictures. Implement these as extensions to the Markdown parser.
+[Obsidian’s internal links](https://obsidian.md/help/links) support note names, display labels and section targets. Its [embed syntax](https://obsidian.md/help/embeds) also covers pictures. The shared parser recognizes both forms.
 
 ```markdown
 [[Deployment]]
@@ -36,7 +39,7 @@ Start with the [quick switcher](https://obsidian.md/help/plugins/quick-switcher)
 ![[images/topology.png|480]]
 ```
 
-Build a single resolver from the already permitted file list. Try the current directory, then a root-relative path, then a unique filename anywhere in the folder. Prefer exact spelling. For ambiguous references, present the candidate paths. For missing references, keep the label readable and show the unresolved target.
+The resolver checks the current directory, a root-relative path and then a unique filename anywhere in the folder. Exact spelling takes priority. Each reader offers choices for ambiguous names and leaves missing references readable.
 
 ```mermaid
 flowchart TD
@@ -48,33 +51,25 @@ flowchart TD
     Candidates -->|None| Missing[Show missing target]
 ```
 
-Parse text tokens only. Preserve examples inside code spans and fenced blocks. Map section names to the IDs emitted by the heading renderer. Resolve pictures through the existing image endpoint and apply numeric widths up to the reading column’s width.
+Code spans and fences preserve the example syntax. The core assigns IDs to sections and resolves local images. The browser sizes pictures in the reading column. The terminal scales local previews to fit the available cells.
 
 **Acceptance test.** Cover spaces, Unicode accents, duplicate names, heading fragments, escaped delimiters and filenames containing a literal hash. Verify that hidden paths, symlinks and references outside the served root stay inaccessible. Leave recursive note embeds for a later release.
 
 ## 3. Navigate long documents
 
-Borrow the navigation part of [Outline](https://obsidian.md/help/plugins/outline). Add an **On this page** disclosure in the path bar for documents with several headings. Build it from the sanitized article’s headings and reuse their IDs. Keep the full reading width when it is closed.
-
-Use ordinary fragment links so sections can be bookmarked. Wait for diagrams and images above a target to settle before the final scroll adjustment. Preserve the open folders and scroll position when going Back.
+Inspired by [Outline](https://obsidian.md/help/plugins/outline), **On this page** lists document headings. The browser uses bookmarkable fragments. In the terminal press `o`, select a heading and use Backspace to return. In the full build, `w` opens the current section in the browser.
 
 **Acceptance test.** Link to the second of two identically named headings below a large diagram. Reload, go to another page, then go Back. The intended heading should remain in view at desktop and phone widths.
 
 ## 4. Present notes faithfully
 
-Recognize YAML front matter only at the beginning of a document. Parse a bounded block with a safe schema and show it in a collapsed **Properties** disclosure. Leave malformed input visible. Keep ordinary horizontal rules intact.
-
-Support [callouts](https://obsidian.md/help/callouts) by recognizing a marker at the start of a blockquote. Start with note, tip and warning. Use a written label, preserve nested Markdown and leave unrecognized quotes readable.
+A bounded YAML mapping at the start of a note becomes **Properties**. Ordinary horizontal rules remain visible. Note, tip and warning [callouts](https://obsidian.md/help/callouts) keep their labels and nested Markdown. Click a disclosure in either reader or select it with `]` and press Enter in the terminal.
 
 **Acceptance test.** Compare a README containing horizontal rules with a personal note containing properties, nested lists and a collapsible tip. Check keyboard operation, narrow screens and text contrast.
 
 ## 5. Find related material
 
-[Search](https://obsidian.md/help/plugins/search) and [backlinks](https://obsidian.md/help/plugins/backlinks) need more than filenames. Build this index on demand so the first page still opens promptly.
-
-1. Read allowed documents with bounded concurrency. Extract plain text and outbound links using the same parser and resolver as the reader.
-2. Keep the index in memory. Key entries by path and file modification data, refresh changed entries and remove deleted files.
-3. Return a short text excerpt for each search match. Below a document, list resolved incoming links with their surrounding sentence. Escape excerpts before display.
+[Search](https://obsidian.md/help/plugins/search) and [backlinks](https://obsidian.md/help/plugins/backlinks) use the same in-memory index. The core extracts plain text, links and source ranges from parsed documents on demand. The browser offers **Contents** and **Backlinks**. The terminal uses Ctrl+F and `b`. Both readers can jump from an excerpt to the matching passage.
 
 **Acceptance test.** Rename a linked note, refresh and check that stale results disappear. Measure startup time, memory and first search latency against small and large folders. Keep the index out of the user’s directory.
 
@@ -86,13 +81,6 @@ Support [callouts](https://obsidian.md/help/callouts) by recognizing a marker at
 - [x] Confirm that browsing leaves the original files unchanged.
 - [x] Test the packed CLI from an unrelated directory before publishing to npm.
 
-## Local performance check
+## Native performance
 
-One run on Node.js 22 used generated Markdown files of about 1 KB each. Times start at module import and exclude installation and browser rendering. Memory is the Node process’s resident set before and after the first search.
-
-| Files | Listening | Index listing and first page ready | First search | Repeat search | Memory |
-| --- | --- | --- | --- | --- | --- |
-| 20 | 78 ms | 124 ms | 15 ms | 3 ms | 75 to 86 MiB |
-| 2,000 | 77 ms | 190 ms | 230 ms | 43 ms | 90 to 123 MiB |
-
-These figures describe the test machine and synthetic files. Larger notes, syntax highlighting and slower storage can change the results.
+The [native benchmark](Architecture.md#testing-and-distribution) measures the Rust HTTP service, including its shared Markdown index. Browser painting and terminal layout are separate costs.

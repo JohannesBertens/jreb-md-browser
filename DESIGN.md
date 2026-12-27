@@ -68,7 +68,15 @@ components:
 
 ## Overview
 
-**Paperback**
+Both readers use `reader-core` for file names, section order and link destinations. The web design tokens below apply to the Paperback browser interface.
+
+## Terminal presentation
+
+The terminal uses the host font and palette. A bold title, rules, indented lists and an ochre accent separate the article from its navigation. Reversed cells mark selections even in monochrome. Show the index beside the article from 80 columns and switch between them in narrower panes. Keep the active file visible in the header.
+
+Use the same labels for keyboard and mouse actions. Draw diagrams with Unicode lines and local pictures with half blocks. Keep diagram source available. On a drag, highlight only article cells and offer **Copy** in the footer.
+
+## Paperback
 
 The file index reads like a table of contents. Compact names leave room for nesting, and one gold row marks the open page.
 

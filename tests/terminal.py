@@ -1,5 +1,6 @@
 """PTY journeys for the full and terminal-only binaries. Requires pexpect and pyte."""
 
+import base64
 import os
 import signal
 import sys
@@ -57,6 +58,19 @@ class Session:
         press = f"\033[<{button};{x};{y}M"
         self.key(press + (f"\033[<0;{x};{y}m" if button == 0 else ""), expect)
 
+    def drag(self, label):
+        self.wait(label)
+        y, x = next(
+            (i + 1, line.index(label) + 1)
+            for i, line in enumerate(self.screen.display)
+            if label in line
+        )
+        end = x + len(label) - 1
+        self.key(
+            f"\033[<0;{x};{y}M\033[<32;{end};{y}M\033[<0;{end};{y}m",
+            "[Copy]",
+        )
+
     def close(self, key="q"):
         if key:
             self.p.send(key)
@@ -108,6 +122,16 @@ with tempfile.TemporaryDirectory() as d:
         s = Session(d, width)
         s.wait("Field guide")
         assert "\033[?1006h" in s.output
+        s.drag("the second setup")
+        assert "\033]52;" not in s.output
+        if width < 80:
+            s.key("\x03", "Sent to terminal")
+        else:
+            s.mouse("[Copy]", "Sent to terminal")
+        assert "\033]52;c;" + base64.b64encode(b"the second setup").decode() in s.output
+        s.drag("Field guide")
+        s.key("\033", "Tab panes")
+        assert s.output.count("\033]52;") == 1
         if width < 80:
             s.mouse("[Files]", "[Read]")
         s.mouse("▸ notes", "Guide.md")

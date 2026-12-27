@@ -12,11 +12,11 @@ People reading Markdown stored on their computer. Project documentation and pers
 
 ## Stack
 
-Use Node.js with plain browser JavaScript.
+The Rust executable `md-explorer` connects `reader-core` to two interfaces. `reader-web` serves the Paperback UI with Axum and embedded HTML, CSS and JavaScript. `reader-tui` uses Ratatui and Crossterm. The terminal-only build omits the HTTP service. Node.js supplies web build dependencies, the GitHub browser fallback, browser tests and npm packaging.
 
 ## Product purpose
 
-Start in any directory, print a local URL and open the default browser when available. Browse files on the left and read the selected document on the right. Follow links between files and render Markdown, images and Mermaid diagrams inline. In a terminal, support the same navigation, search and document structure with keyboard controls and text alternatives for images and diagrams. Keep both readers read-only.
+Start in any directory. Web mode prints a local URL and opens the default browser when available. Browse files on the left and read the selected document on the right. Follow links between files and render Markdown, images and Mermaid diagrams inline. In a terminal, support the same navigation, search and document structure with keyboard and mouse controls. Render local image previews and text-based diagrams, offer the diagram source and let readers copy text. Keep both readers read-only.
 
 ## Finding and following notes
 
