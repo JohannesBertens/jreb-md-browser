@@ -105,10 +105,9 @@ function search() {
       status.append(clear)
       return
     }
+    const unit = matches.length === 1 ? ' match' : ' matches'
     status.textContent =
-      truncated && content
-        ? 'First 200 matches'
-        : matches.length + (matches.length === 1 ? ' match' : ' matches')
+      truncated && content ? 'First 200 matches' : matches.length + unit
     status.textContent += skippedWarning(skipped)
     results.append(...matches.map(resultLink))
     for (const key of keys ?? []) navigateResults(key)
@@ -138,10 +137,8 @@ finder.onchange = (e) => {
 function navigateResults(key) {
   if (key === 'Enter')
     results.querySelectorAll('a')[Math.max(0, selected)]?.click()
-  else
-    select(
-      key === 'ArrowDown' ? selected + 1 : selected < 0 ? -1 : selected - 1,
-    )
+  else if (key === 'ArrowDown') select(selected + 1)
+  else select(Math.max(-1, selected - 1))
 }
 input.onkeydown = (event) => {
   if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return
@@ -320,6 +317,7 @@ async function diagrams() {
         block.textContent,
       )
       const figure = document.createElement('figure')
+      figure.dataset.source = block.parentElement.dataset.source
       const viewport = document.createElement('div')
       viewport.className = 'diagram'
       viewport.innerHTML = svg
@@ -346,7 +344,7 @@ const form = document.createElement('form')
 const reserved = new Set(
   [...document.querySelectorAll('[id]')].map((e) => e.id),
 )
-DOMPurify.addHook('uponSanitizeAttribute', (_, attr) => {
+window.DOMPurify.addHook('uponSanitizeAttribute', (_, attr) => {
   if (attr.attrName !== 'id' && attr.attrName !== 'name') return
   const key = attr.attrValue
   if (key in document || key in form || reserved.has(key)) {
@@ -366,15 +364,17 @@ function reveal(element, block = 'start') {
     if (node.tagName === 'DETAILS') node.open = true
   element.scrollIntoView({ block })
 }
+function currentFragment() {
+  try {
+    return decodeURIComponent(location.hash.slice(1))
+  } catch {
+    return ''
+  }
+}
 function scrollToFragment() {
   fragmentWarning.remove()
-  if (!location.hash) return
-  let key
-  try {
-    key = decodeURIComponent(location.hash.slice(1))
-  } catch {
-    return
-  }
+  const key = currentFragment()
+  if (!key) return
   for (const target of [key, 'user-content-' + key]) {
     const selector = CSS.escape(target)
     const element =
@@ -388,6 +388,136 @@ function scrollToFragment() {
 }
 window.addEventListener('hashchange', scrollToFragment)
 
+// Map document bytes to the rendered tops of visible Markdown blocks.
+// Interpolate inside a wrapped paragraph or a tall block.
+function scrollMap(length) {
+  let points
+  new ResizeObserver(() => {
+    points = null
+  }).observe(article)
+  return (value, axis) => {
+    if (!points) {
+      points = [[0, 0]]
+      for (const node of article.querySelectorAll('[data-source]')) {
+        const offset = Number(node.dataset.source)
+        const box = node.getBoundingClientRect()
+        const y = box.top + scrollY - 16
+        const last = points.at(-1)
+        if (box.height && offset > last[0] && y > last[1])
+          points.push([offset, y])
+      }
+      points.push([length, document.documentElement.scrollHeight])
+    }
+    const other = 1 - axis
+    let low = 0,
+      high = points.length - 1
+    while (high - low > 1) {
+      const mid = (low + high) >> 1
+      if (points[mid][axis] <= value) low = mid
+      else high = mid
+    }
+    const a = points[low],
+      b = points[high]
+    const fraction = (value - a[axis]) / (b[axis] - a[axis] || 1)
+    return Math.round(a[other] + fraction * (b[other] - a[other]))
+  }
+}
+
+// Only the browser opened from the terminal has a navigation stream.
+function syncPage(file, length) {
+  const endpoint = api + 'navigation'
+  const client = crypto.randomUUID()
+  const opened = length !== undefined
+  let stream,
+    timer,
+    followed = false,
+    lastY = scrollY,
+    generation = 0
+  const map = opened && scrollMap(length)
+  function stop() {
+    generation++
+    clearTimeout(timer)
+    timer = null
+    stream?.close()
+    stream = null
+  }
+  function send(offset) {
+    const params = new URLSearchParams({
+      file,
+      fragment: currentFragment(),
+      client,
+    })
+    if (offset !== undefined) params.set('offset', offset)
+    return fetch(endpoint + '?' + params, {
+      method: 'POST',
+      mode: 'same-origin',
+      referrerPolicy: 'origin',
+    })
+  }
+  function follow(offset) {
+    followed = true
+    scrollTo(0, map(offset, 0))
+    lastY = scrollY
+  }
+  async function connect(announce) {
+    stop()
+    lastY = scrollY
+    const current = generation
+    if (announce) {
+      const response = await send()
+      if (!response.ok || generation !== current) return
+    }
+    stream = new EventSource(endpoint)
+    if (opened) share()
+    stream.onmessage = ({ data }) => {
+      const [{ file: next, fragment, offset }, sender] = JSON.parse(data)
+      if (!next || sender === client) return
+      const hash = fragment ? '#' + encodeURIComponent(fragment) : ''
+      if (next !== file) {
+        stop()
+        // A mirrored page must not send an older destination back on load.
+        location.assign('/' + encodePath(next) + '?sync' + hash)
+      } else {
+        if (fragment !== currentFragment()) {
+          remember()
+          history.pushState(null, '', location.pathname + hash)
+          if (hash) scrollToFragment()
+          else scrollTo(0, 0)
+          lastY = scrollY
+        }
+        if (map && offset !== null && !timer) follow(offset)
+      }
+    }
+  }
+  const mirrored = location.search === '?sync'
+  if (mirrored)
+    history.replaceState(history.state, '', location.pathname + location.hash)
+  window.addEventListener('pagehide', stop)
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) connect(opened)
+  })
+  if (opened) window.addEventListener('hashchange', () => connect(true))
+  connect(opened && !mirrored)
+  function share() {
+    if (!stream || timer || lastY === scrollY) return
+    timer = setTimeout(() => {
+      timer = null
+      if (lastY === scrollY) return
+      lastY = scrollY
+      const bottom =
+        scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      send(bottom ? length : map(Math.max(0, scrollY), 1)).catch(() => {})
+    }, 50)
+  }
+  if (opened) window.addEventListener('scroll', share)
+  return (restore) => {
+    if (followed) return
+    restore()
+    if (location.hash) lastY = scrollY
+    else share()
+  }
+}
+
 async function read() {
   const index = await (await fetch(api + 'index')).json()
   revision = index.revision
@@ -395,6 +525,7 @@ async function read() {
   document.querySelector('strong').textContent = folder || '/'
   const file = decodeURIComponent(location.pathname.slice(1)) || index.initial
   if (!file) {
+    if (index.sync) syncPage('')
     article.textContent =
       'No Markdown files found. Add a .md file to this folder and refresh.'
     return
@@ -410,6 +541,7 @@ async function read() {
   renderTree(files, file)
   const response = await fetch(api + 'page/' + path + location.search)
   if (!response.ok) {
+    if (index.sync) syncPage(file)
     article.textContent =
       response.status === 422
         ? await response.text()
@@ -417,71 +549,99 @@ async function read() {
     return
   }
   const payload = await response.json()
+  renderArticle(payload)
+  enableBacklinks(file)
+  const synced = index.sync && syncPage(file, payload.length)
+  await restorePosition(synced)
+}
+
+function renderArticle(payload) {
   revision = payload.revision
   article.replaceChildren(
-    DOMPurify.sanitize(payload.html, {
+    window.DOMPurify.sanitize(payload.html, {
       RETURN_DOM_FRAGMENT: true,
       USE_PROFILES: { html: true },
       FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'],
       FORBID_ATTR: ['style', 'autofocus'],
     }),
   )
+  for (const link of article.querySelectorAll('a[href]')) {
+    if (
+      ['http:', 'https:'].includes(link.protocol) &&
+      link.origin !== location.origin
+    ) {
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+    }
+  }
   for (const input of article.querySelectorAll('input')) input.disabled = true
   if (!article.textContent.trim() && !article.childElementCount)
     article.textContent = 'This file is empty.'
-  if (window.hljs) {
-    for (const code of article.querySelectorAll(
-      'pre > code[class^="language-"]',
-    )) {
-      const language = code.className.slice(9)
-      if (
-        code.querySelector('mark') ||
-        !window.hljs.getLanguage(language) ||
-        language === 'mermaid'
-      )
-        continue
-      code.innerHTML = window.hljs.highlight(code.textContent, {
-        language,
-      }).value
-    }
-  }
   buildOutline(payload.outline)
-  enableBacklinks(file)
+  if (window.hljs) highlightCode()
+}
+
+function highlightCode() {
+  for (const code of article.querySelectorAll(
+    'pre > code[class^="language-"]',
+  )) {
+    const language = code.className.slice(9)
+    if (
+      code.querySelector('mark') ||
+      !window.hljs.getLanguage(language) ||
+      language === 'mermaid'
+    )
+      continue
+    code.innerHTML = window.hljs.highlight(code.textContent, {
+      language,
+    }).value
+  }
+}
+
+async function restorePosition(synced) {
   const back =
     performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
   const state = history.state
   const initialHash = location.hash
-  const restore = initialHash || back || location.search.startsWith('?hit=')
+  const hit = location.search.startsWith('?hit=')
+  if (!initialHash && !back && !hit) return diagrams()
   let interrupted = false
   const stop = () => {
     interrupted = true
   }
   const actions = ['wheel', 'touchstart', 'keydown', 'pointerdown']
-  if (restore)
-    for (const action of actions)
-      window.addEventListener(action, stop, { once: true })
+  for (const action of actions)
+    window.addEventListener(action, stop, { once: true })
   await diagrams()
-  if (restore) {
-    await Promise.allSettled([
+  // A slow remote image must not hold up the reader.
+  await Promise.race([
+    Promise.allSettled([
       document.fonts.ready,
       ...Array.from(article.querySelectorAll('img'), (img) => img.decode()),
-    ])
-    // Mermaid captions depend on the first ResizeObserver layout pass.
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    )
-    for (const action of actions) window.removeEventListener(action, stop)
-    if (initialHash !== location.hash || interrupted) return
+    ]),
+    new Promise((resolve) => setTimeout(resolve, 500)),
+  ])
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  )
+  for (const action of actions) window.removeEventListener(action, stop)
+  if (initialHash !== location.hash || interrupted) return
+  const restore = () => {
     if (back && state?.y !== undefined) {
       tree.scrollTop = state.tree
       scrollTo(0, state.y)
     } else if (initialHash) scrollToFragment()
-    else if (location.search.startsWith('?hit=')) {
+    else if (hit) {
       const match = article.querySelector('mark, figure[data-hit]')
-      if (match) reveal(match, 'center')
-      else article.prepend('Search location unavailable. Run the search again.')
+      if (match) {
+        reveal(match, synced ? 'start' : 'center')
+        if (synced) scrollBy(0, -16)
+      } else
+        article.prepend('Search location unavailable. Run the search again.')
     }
   }
+  if (synced) synced(restore)
+  else restore()
 }
 read().catch((error) => {
   console.error(error)

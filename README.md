@@ -22,20 +22,21 @@ brew install johannesbertens/md-explorer/md-explorer
 With Node.js 22 or newer and npm 11 you can run the GitHub launcher in any folder. It uses prebuilt GitHub Release packages, with no compilation or install scripts.
 
 ```sh
-npx --yes github:JohannesBertens/jreb-md-browser#v0.3.0
+npx --yes github:JohannesBertens/jreb-md-browser#v0.5.0
 ```
 
-If Git fetching is unavailable, use `npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.3.0`. Keep optional dependencies enabled. Add `tui` for terminal mode or `--no-open` to print the local URL.
+If Git fetching is unavailable, use `npx --yes https://codeload.github.com/JohannesBertens/jreb-md-browser/tar.gz/refs/tags/v0.5.0`. Keep optional dependencies enabled. Add `tui` for terminal mode or `--no-open` to print the local URL.
 
 After [npm publication](docs/Releasing.md), the registry equivalents are `npx jreb-md-browser` and `npm install -g jreb-md-browser`.
 
 ### Usage
 
-Change into any folder of Markdown files and run one of these commands.
+Change into any folder of Markdown files. The current source build opens the terminal reader in Herdr and other interactive terminals. Run `md-explorer web` to go straight to the browser.
 
 | Command | What opens |
 | --- | --- |
-| `md-explorer` or `md-explorer web` | Browser and a local URL |
+| `md-explorer` | Terminal reader when stdin and stdout are terminals, otherwise web mode |
+| `md-explorer web` | Browser and a local URL |
 | `md-explorer web --no-open` | Local URL only |
 | `md-explorer tui` | Interactive terminal reader |
 
@@ -51,7 +52,7 @@ The executable embeds the browser assets. Copy it to a directory on your PATH to
 | `o`, `b`, Backspace | Show headings, show backlinks, go back |
 | `m` | Switch between rendered Mermaid diagrams and their source |
 | ←, → | Pan a wide diagram or code block |
-| `w` | Open the current section in the browser in the full build |
+| Ctrl+P or `w` | Start the local server and open the current section in the browser without leaving the TUI |
 | Escape, `r`, `?`, `q` | Close a prompt, refresh, show help, quit |
 
 In mouse-enabled terminals, including Herdr, click folders to expand or collapse them and click a file, search result, link or callout to open it. Scroll the wheel over the document or a list. Use **Files** and **Read** to switch panes, **Find** to search filenames and **Back** to return to the previous page.
@@ -60,11 +61,26 @@ In mouse-enabled terminals, including Herdr, click folders to expand or collapse
 
 On narrow terminals Tab switches between full-width panes. Headings, links, lists, tables and inline code use terminal styling. Mermaid diagrams use Unicode lines, arrows, and charts. Some details differ from the browser, including simplified C4 relationships and pie slices shown as proportional bars. If a diagram cannot render, its source stays readable. Try the [sample diagram](#example-diagram).
 
-The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG previews using colored half blocks. It shows a caption for remote or unsupported images. No remote images are fetched. Set `NO_COLOR=1` for monochrome shading. Browser handoff starts a loopback server that lasts until you quit.
+The terminal shows local PNG, JPEG, GIF, WebP, BMP, ICO and basic SVG images inline. Images fit the reading pane and scroll with the text. The reader chooses a graphics protocol at startup.
+
+| Terminal | Image rendering |
+| --- | --- |
+| Kitty, Ghostty, Herdr with a compatible outer terminal | Kitty graphics |
+| iTerm2, WezTerm | Inline images (OSC 1337) |
+| foot, Windows Terminal with SIXEL enabled | SIXEL when the terminal reports its cell size |
+| Other terminals, tmux and screen | Unicode half blocks |
+
+Set `NO_COLOR=1` for monochrome shading. Remote images are never fetched in the terminal. Unsupported images and files that exceed the memory budget show a caption.
+
+### Read in both windows
+
+Press **Ctrl+P** to open the current section in your browser. Open a Markdown page or follow a heading in either window and the other follows. Vertical scrolling also follows in both directions across the terminal and browser tabs on that server. The readers match positions in the Markdown source, so wrapping and diagrams can shift the exact line. Horizontal scrolling, text selection and search prompts stay local. Press Ctrl+P again to reopen the browser on the same server. Quitting the TUI stops the server.
+
+For an independent browser session run `md-explorer web`. Passing `--lan` or `--no-open` on the command line also selects standalone web mode.
 
 ## Reading files
 
-The reader opens the root README first, falling back to the first Markdown file. Select a file in the index or follow a [link to another document](PRODUCT.md#product-purpose). Use your browser’s Back and Forward buttons to retrace your steps. Refresh to see changes on disk.
+The reader opens the root README first, falling back to the first Markdown file. Select a file in the index or follow a [link to another document](PRODUCT.md#product-purpose). External HTTP and HTTPS links open in a separate tab without sending a referrer. Use your browser’s Back and Forward buttons to retrace your steps. Refresh to see changes on disk.
 
 | Content | Support |
 | --- | --- |
@@ -142,10 +158,11 @@ npm test
 On Linux, install `pexpect` and `pyte` in a Python virtual environment. With both release builds above available, run the terminal and packaging checks.
 
 ```sh
+python3 tests/graphics.py target/release/md-explorer
 python3 tests/terminal.py target/release/md-explorer
 python3 tests/terminal.py target/tui-only/release/md-explorer --only
 npm run stage
-MD_TEST_PTY=1 node tests/package.mjs
+MD_TEST_PTY=1 npm run test:package
 ```
 
 See [Architecture](docs/Architecture.md) for shared behavior, adapter responsibilities, benchmarks and release checks. [Next steps](docs/Next%20steps.md) connects the original feature research to both readers and lists release checks.

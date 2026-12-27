@@ -25,9 +25,9 @@ flowchart TD
 | `reader-web` | HTTP routes, HTML generation and embedded browser assets | `lib.rs`, `render.rs` |
 | `reader-tui` | Terminal lifecycle, background work, layout, navigation, selection and media | `lib.rs`, `worker.rs`, `app.rs`, `layout.rs`, `selection.rs`, `diagram.rs`, `media.rs` |
 
-The default Cargo feature `web` includes both adapters. The full command opens the browser by default. With `--no-default-features`, the executable starts in the terminal and excludes the web adapter and browser assets. Both builds accept `tui`. Only web mode accepts `--lan` and `--no-open`.
+The default Cargo feature `web` includes both adapters. The full command defaults to the TUI when both standard input and output are terminals. Redirected streams, `--lan` or `--no-open` select web mode unless a mode is explicit. With `--no-default-features`, the executable starts in the terminal and excludes the web adapter and browser assets. Both builds accept `tui`. Only web mode accepts `--lan` and `--no-open`.
 
-The executable owns an `Arc<Workspace>`. In the full build it also passes a callback to the terminal. Pressing `w` starts a loopback service on first use and opens the current file and section. Later handoffs reuse the same service and workspace. Quitting the terminal stops the service. Neither adapter imports the other.
+The executable owns an `Arc<Workspace>`. In the full build it connects the two readers through the terminal’s `Browser` interface. Pressing Ctrl+P (or `w`) starts a loopback service on first use and opens the current file and section. Later handoffs reuse the same service and workspace. Quitting the terminal stops the service. Neither adapter imports the other.
 
 ## Shared behavior
 
@@ -50,11 +50,16 @@ Axum runs on a separate Tokio runtime with blocking filesystem work off the requ
 
 | Native route | Response |
 | --- | --- |
-| `/~/v2/index` | Folder, paths, initial file and revision |
+| `/~/v2/index` | Folder, paths, initial file, revision and sync availability |
 | `/~/v2/page/<path>` | Rendered HTML, outline and revision |
 | `/~/v2/files?q=...` | Ranked filename matches |
 | `/~/v2/search?q=...` | Text matches with excerpts and source ranges |
 | `/~/v2/search?backlinks=...` | Incoming references to a file |
+| `/~/v2/navigation` | Paired mode only. GET streams destinations and same-origin POST announces a page, heading or scroll position. |
+
+The server started by Ctrl+P shares the latest Markdown path, fragment and optional byte offset through a Tokio watch channel. The terminal checks for browser changes in its event loop and publishes local changes after a successful read. The browser subscribes through server-sent events. It reuses normal page rendering for different files and scrolls in place for heading changes. A temporary `?sync` marker suppresses the return notification on a mirrored load. Each tab closes its stream on page hide and reconnects on history restoration. Standalone web and LAN sessions have no navigation channel.
+
+The terminal shares the source offset of the top row. The browser maps visible Markdown blocks to their source offsets, interpolates between them and rebuilds the map after layout changes. The start and end of the document align both viewports at their limits. Browser scroll updates are limited to one every 50 ms. Each tab ignores its own updates and records the result of programmatic scrolling to prevent echoes. Scroll messages for a previous file or heading are ignored.
 
 The browser code in `web/` sanitizes HTML with DOMPurify, highlights code with Highlight.js and renders Mermaid as SVG. It owns the Paperback layout, browser history, fragment scrolling, focus and responsive index. Browser assets are bundled into the full binary. Remote image URLs can still contact external hosts.
 
@@ -70,7 +75,9 @@ Mouse targets come from the rendered controls, visible list rows and article. A 
 
 The terminal reader prepares media in its worker. [mermaid-text](https://github.com/leboiko/markdown-reader/tree/master/crates/mermaid-text) handles box drawing and routing. The terminal adapter adds compact sequences, schedules, C4 relationships, Kanban boards, radar plots and multi-series charts. The dependency is pinned to a revision with optional Gantt support so its unmaintained date dependency can be excluded. The reader uses `time` for calendar dates. Press `m` to see the original syntax. Unsupported diagrams and inputs above 32 KiB or 500 lines fall back to source.
 
-Local images pass through the same workspace access checks as browser assets. The worker decodes bounded thumbnails and disables external SVG dependencies. The terminal renders two pixels per cell with Unicode half blocks and shades in monochrome mode. It never fetches remote images. The full build offers `w` to open the current section on a loopback server. The terminal-only build needs no browser or listening port.
+Local images pass through the same workspace access checks as browser assets. The worker disables external SVG dependencies and caps native previews at 2048 pixels per side. Native pages budget 32 MiB for decoded media and another 32 MiB of RGBA pixels for placements before protocol encoding. Unicode previews use a 160 × 100 thumbnail and an 8 MiB page budget.
+
+At startup `graphics.rs` probes terminal capabilities before keyboard polling begins. It fits images to physical cells, pads the last cell and reserves document rows for scrolling. With no pixel metrics, Kitty and OSC 1337 use a nominal 20 × 40 pixel cell and let the terminal scale the result. Kitty uploads each visible image once and moves a cropped placement on scroll. Hidden placements are deleted. The other protocols use slices from `ratatui-image`. Text-only terminals render two pixels per cell with Unicode half blocks and shades in monochrome mode. It never fetches remote images. The full build offers Ctrl+P to open the current section on a loopback server. The terminal-only build needs no browser or listening port.
 
 ## Testing and distribution
 

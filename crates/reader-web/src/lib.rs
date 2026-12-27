@@ -4,13 +4,16 @@ use axum::{
     body::Body,
     extract::{Request, State},
     http::{HeaderValue, Method, StatusCode, header},
-    response::Response,
+    response::{IntoResponse, Response, Sse, sse::Event},
 };
-use reader_core::{Workspace, decode, encode, is_note};
+use reader_core::{ReadingPosition, Workspace, decode, encode, is_note};
 use render::render;
 use serde_json::{Value, json};
 use std::{collections::HashMap, io, net::TcpListener, sync::Arc};
-use tokio::runtime::{Builder, Runtime};
+use tokio::{
+    runtime::{Builder, Runtime},
+    sync::watch,
+};
 use tokio_util::io::ReaderStream;
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https: http:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
@@ -59,7 +62,8 @@ fn response(data: impl Into<Body>, mime: &str) -> Response {
 fn json_response(data: Value) -> Response {
     response(data.to_string(), "application/json")
 }
-fn route(ws: &Workspace, uri: &str) -> Option<Response> {
+fn route(site: &Site, uri: &str) -> Option<Response> {
+    let ws = &site.ws;
     let (raw, params) = uri.split_once('?').unwrap_or((uri, ""));
     let path = decode(raw.strip_prefix('/')?)?;
     if raw.starts_with("/~/") {
@@ -73,6 +77,7 @@ fn route(ws: &Workspace, uri: &str) -> Option<Response> {
             let c = ws.refresh().ok()?;
             let mut result = json!({"folder":ws.folder,"files":c.files});
             if v2 {
+                result["sync"] = json!(site.pages.is_some());
                 result["initial"] = json!(c.initial);
                 result["revision"] = json!(c.revision)
             }
@@ -97,7 +102,7 @@ fn route(ws: &Workspace, uri: &str) -> Option<Response> {
             });
             let html = render(&doc, hit);
             return Some(json_response(if v2 {
-                json!({"revision":doc.revision,"outline":doc.outline,"html":html})
+                json!({"revision":doc.revision,"outline":doc.outline,"length":doc.root.span.end,"html":html})
             } else {
                 json!(html)
             }));
@@ -142,7 +147,69 @@ fn route(ws: &Workspace, uri: &str) -> Option<Response> {
     let stream = ReaderStream::new(tokio::fs::File::from_std(file));
     Some(response(Body::from_stream(stream), mime))
 }
+struct Update {
+    page: ReadingPosition,
+    sender: Option<String>,
+}
+
+fn publish(pages: &watch::Sender<Update>, file: &str, fragment: &str, sender: Option<String>) {
+    pages.send_if_modified(|current| {
+        if current.page.file == file
+            && current.page.fragment == fragment
+            && current.page.offset.is_none()
+        {
+            return false;
+        }
+        current.page = ReadingPosition {
+            file: file.into(),
+            fragment: fragment.into(),
+            offset: None,
+        };
+        current.sender = sender;
+        true
+    });
+}
+
+// A delayed scroll must never navigate back to a previous document or heading.
+fn scroll(
+    pages: &watch::Sender<Update>,
+    file: &str,
+    fragment: Option<&str>,
+    offset: usize,
+    sender: Option<String>,
+) {
+    pages.send_if_modified(|current| {
+        if current.page.file != file
+            || fragment.is_some_and(|f| f != current.page.fragment)
+            || current.page.offset == Some(offset)
+        {
+            return false;
+        }
+        current.page.offset = Some(offset);
+        current.sender = sender;
+        true
+    });
+}
+
+// Send the latest page on connection and reconnect. Slow tabs can skip
+// intermediate pages without accumulating a queue of obsolete destinations.
+fn events(pages: &watch::Sender<Update>) -> Response {
+    let mut rx = pages.subscribe();
+    rx.mark_changed();
+    let stream = futures_util::stream::unfold(rx, |mut rx| async move {
+        rx.changed().await.ok()?;
+        let event = {
+            let update = rx.borrow_and_update();
+            serde_json::to_string(&(&update.page, &update.sender))
+                .map(|data| Event::default().data(data))
+        };
+        Some((event, rx))
+    });
+    Sse::new(stream).into_response()
+}
+
 struct Site {
+    pages: Option<watch::Sender<Update>>,
     ws: Arc<Workspace>,
     hosts: Vec<String>,
 }
@@ -153,16 +220,55 @@ fn error(status: StatusCode) -> Response {
 }
 async fn respond(State(site): State<Arc<Site>>, req: Request) -> Response {
     let hosts = req.headers().get_all(header::HOST);
-    let valid = req.method() == Method::GET
-        && hosts.iter().count() == 1
+    let valid = hosts.iter().count() == 1
         && hosts.iter().any(|h| {
             site.hosts
                 .iter()
                 .any(|host| h.as_bytes() == host.as_bytes())
         });
-    let mut reply = if valid {
+    let mut reply = if !valid {
+        error(StatusCode::FORBIDDEN)
+    } else if let Some(pages) = &site.pages
+        && req.uri().path() == "/~/v2/navigation"
+    {
+        if req.method() == Method::GET {
+            events(pages)
+        } else if req.method() == Method::POST
+            && req
+                .headers()
+                .get(header::ORIGIN)
+                .is_some_and(|origin| origin == &format!("http://{}", site.hosts[0]))
+        {
+            let args: HashMap<_, _> =
+                form_urlencoded::parse(req.uri().query().unwrap_or("").as_bytes()).collect();
+            let file = args.get("file").map_or("", |v| v.as_ref());
+            let fragment = args.get("fragment").map_or("", |v| v.as_ref());
+            if is_note(file)
+                && site.ws.catalog().contains(file)
+                && !fragment.chars().any(char::is_control)
+            {
+                let sender = Some(args.get("client").map_or("", |v| v.as_ref()).to_owned());
+                if let Some(raw) = args.get("offset") {
+                    match raw.parse::<usize>() {
+                        Ok(offset) if offset <= 32 * 1024 * 1024 => {
+                            scroll(pages, file, Some(fragment), offset, sender);
+                            StatusCode::NO_CONTENT.into_response()
+                        }
+                        _ => error(StatusCode::BAD_REQUEST),
+                    }
+                } else {
+                    publish(pages, file, fragment, sender);
+                    StatusCode::NO_CONTENT.into_response()
+                }
+            } else {
+                error(StatusCode::NOT_FOUND)
+            }
+        } else {
+            error(StatusCode::FORBIDDEN)
+        }
+    } else if req.method() == Method::GET {
         let uri = req.uri().to_string();
-        tokio::task::spawn_blocking(move || route(&site.ws, &uri))
+        tokio::task::spawn_blocking(move || route(&site, &uri))
             .await
             .map(|page| page.unwrap_or_else(|| error(StatusCode::NOT_FOUND)))
             .unwrap_or_else(|_| error(StatusCode::INTERNAL_SERVER_ERROR))
@@ -193,12 +299,48 @@ async fn respond(State(site): State<Arc<Site>>, req: Request) -> Response {
     );
     reply
 }
+pub struct Navigation {
+    tx: watch::Sender<Update>,
+    rx: watch::Receiver<Update>,
+}
+impl Navigation {
+    pub fn new(file: &str, fragment: &str) -> Self {
+        let (tx, rx) = watch::channel(Update {
+            page: ReadingPosition {
+                file: file.into(),
+                fragment: fragment.into(),
+                offset: None,
+            },
+            sender: None,
+        });
+        Self { tx, rx }
+    }
+    pub fn set(&mut self, file: &str, fragment: &str) {
+        if is_note(file) {
+            publish(&self.tx, file, fragment, None);
+        }
+    }
+    pub fn scroll(&self, file: &str, offset: usize) {
+        scroll(&self.tx, file, None, offset, None)
+    }
+    pub fn changed(&mut self) -> Option<ReadingPosition> {
+        if !self.rx.has_changed().ok()? {
+            return None;
+        }
+        let update = self.rx.borrow_and_update();
+        update.sender.as_ref().map(|_| update.page.clone())
+    }
+}
 pub struct Service {
     pub urls: Vec<String>,
     runtime: Option<Runtime>,
 }
 impl Service {
-    pub fn start(ws: Arc<Workspace>, lan: bool) -> io::Result<Self> {
+    pub fn start(
+        ws: Arc<Workspace>,
+        lan: bool,
+        navigation: Option<&Navigation>,
+    ) -> io::Result<Self> {
         let server = TcpListener::bind((if lan { "0.0.0.0" } else { "127.0.0.1" }, 0))?;
         server.set_nonblocking(true)?;
         let port = server.local_addr()?.port();
@@ -211,7 +353,11 @@ impl Service {
             }
         }
         let urls = hosts.iter().map(|h| format!("http://{h}/")).collect();
-        let site = Arc::new(Site { ws, hosts });
+        let site = Arc::new(Site {
+            ws,
+            hosts,
+            pages: navigation.filter(|_| !lan).map(|nav| nav.tx.clone()),
+        });
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
             .max_blocking_threads(8)
@@ -234,7 +380,7 @@ impl Service {
     }
     pub fn url(&self, file: &str, fragment: &str) -> String {
         format!(
-            "{}{}{}",
+            "{}{}?sync{}",
             self.urls[0],
             encode(file),
             if fragment.is_empty() {

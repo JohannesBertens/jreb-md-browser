@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
+import {
+  copyFile,
+  mkdtemp,
+  mkdir,
+  writeFile,
+  rm,
+  symlink,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -63,13 +70,9 @@ flowchart LR
 broken
 \`\`\``,
   )
-  await writeFile(
+  await copyFile(
+    new URL('./tests/fixtures/sanitization.txt', import.meta.url),
     join(root, 'sub', 'My note.md'),
-    `## Read me
-
-[![sample](../sample.svg)](https://www.youtube.com/watch?v=example)
-
-<script>alert(1)</script><img onerror="alert(1)">`,
   )
   await writeFile(
     join(root, 'sample.svg'),
@@ -187,5 +190,5 @@ ${'End.\n\n'.repeat(30)}`,
   assert.equal(await page.locator('.footnotes li').count(), 2)
   assert.equal(await page.locator('#footnote-a br').count(), 1)
   assert.match(await page.locator('#footnote-note').innerText(), /Named note/)
-  assert.match(await page.locator('pre').textContent(), /Example\n  Indented/)
+  assert.match(await page.locator('pre').textContent(), /Example\n {2}Indented/)
 })

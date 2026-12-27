@@ -19,5 +19,5 @@ for target in linux-x64-gnu darwin-arm64 darwin-x64 win32-x64; do
   fi
 done
 cp "../packages/md-explorer-ubuntu-24.04/jreb-md-browser-$version.tgz" .
-sha256sum *.tar.gz *.zip *.tgz > SHA256SUMS
+sha256sum -- *.tar.gz *.zip *.tgz > SHA256SUMS
 sha256sum -c SHA256SUMS

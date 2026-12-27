@@ -67,6 +67,8 @@ impl Row {
 }
 #[derive(Default)]
 pub struct Page {
+    pub pictures: Vec<crate::graphics::Picture>,
+    picture_bytes: usize,
     pub rows: Vec<Row>,
     pub actions: Vec<(usize, Action)>,
     pub anchors: HashMap<String, usize>,
@@ -259,17 +261,19 @@ impl Builder<'_> {
             if word.width() + self.indent <= self.width {
                 self.push(word, style, pos + start)
             } else {
+                let mut from = 0;
+                let mut used = width.max(self.indent);
                 for (i, g) in word.grapheme_indices(true) {
-                    if self
-                        .page
-                        .rows
-                        .last()
-                        .is_some_and(|r| r.width + g.width() > self.width)
-                    {
-                        self.row(pos + start + i)
+                    let cells = g.width();
+                    if used + cells > self.width && i > from {
+                        self.push(&word[from..i], style, pos + start + from);
+                        self.row(pos + start + i);
+                        from = i;
+                        used = self.indent;
                     }
-                    self.push(g, style, pos + start + i)
+                    used += cells;
                 }
+                self.push(&word[from..], style, pos + start + from);
             }
         }
     }
@@ -288,7 +292,28 @@ impl Builder<'_> {
         self.active = None
     }
     fn picture(&mut self, image: &image::RgbaImage, requested: Option<u32>, p: usize) {
-        let max_width = (self.width - self.indent).min(60) as u32;
+        let available = self.width - self.indent;
+        if let Some(picker) = &self.media.picker {
+            let Some(mut picture) = crate::graphics::Picture::new(
+                picker,
+                image,
+                requested,
+                available,
+                &mut self.page.picture_bytes,
+            ) else {
+                return;
+            };
+            self.block(p);
+            picture.row = self.page.rows.len() - 1;
+            picture.column = self.indent as u16;
+            for _ in 0..picture.height() {
+                self.push(" ", Style::default(), p);
+                self.row(p);
+            }
+            self.page.pictures.push(picture);
+            return;
+        }
+        let max_width = available.min(60) as u32;
         let width = requested.map_or(max_width, |v| v.div_ceil(8).clamp(1, max_width));
         let (w, h) = image.dimensions();
         let scale = (width as f64 / w as f64).min(36. / h as f64);
@@ -465,7 +490,9 @@ impl Builder<'_> {
                     5 => accent().italic(),
                     _ => style.italic().underlined(),
                 };
+                let first = self.page.rows.len() - 1;
                 self.children(n, heading);
+                self.page.rows[first].source = p;
                 self.boundary(n.span.end);
                 if *level <= 2 {
                     let length = n.text().width().min(self.width - self.indent);
@@ -717,6 +744,29 @@ mod tests {
                 .collect::<Vec<_>>();
             assert!(rows.iter().any(|r| r == expected), "{rows:?}");
         }
+    }
+    #[test]
+    fn long_token_uses_one_span_per_row() {
+        let mut doc = Workspace::open("../../fixtures")
+            .unwrap()
+            .read("README.md")
+            .unwrap();
+        let token = "東京".repeat(2500);
+        doc.root = Node::new(Text(token.clone()), 0..token.len());
+        let page = Page::render(&doc, 80, &HashSet::new(), &Media::default(), false);
+        assert_eq!(page.rows.len(), 125);
+        assert!(
+            page.rows
+                .iter()
+                .all(|r| r.parts.len() == 1 && r.width == 80)
+        );
+        assert_eq!(
+            page.rows
+                .iter()
+                .map(|r| r.line(None).to_string())
+                .collect::<String>(),
+            token
+        );
     }
     #[test]
     fn punctuation_stays_with_word() {

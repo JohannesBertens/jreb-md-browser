@@ -13,10 +13,13 @@ unicode-width="0.2"
 unicode-segmentation="1"
 mermaid-text = { git = "https://github.com/leboiko/markdown-reader.git", rev = "9bb3c721dc770aa76911ae34b463fefdd4c9043c", default-features = false }
 time = { version = "0.3", features = ["parsing"] }
+ratatui-image = { version = "12", default-features = false }
+base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp","bmp","ico"] }
-resvg = { version = "0.51", default-features = false }
+resvg = { version = "0.51", default-features = false, features = ["system-fonts"] }
 
 [target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["event"] }
 signal-hook="0.3"
 
 [dev-dependencies]

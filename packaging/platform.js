@@ -8,12 +8,11 @@ export const targets = [
 export const binary =
   process.platform === 'win32' ? 'md-explorer.exe' : 'md-explorer'
 export function target() {
-  const libc =
-    process.platform === 'linux'
-      ? process.report.getReport().header.glibcVersionRuntime
-        ? '-gnu'
-        : '-musl'
-      : ''
+  let libc = ''
+  if (process.platform === 'linux')
+    libc = process.report.getReport().header.glibcVersionRuntime
+      ? '-gnu'
+      : '-musl'
   return process.platform + '-' + process.arch + libc
 }
 export function launch(path) {
@@ -32,6 +31,6 @@ export function launch(path) {
     for (const [name, handler] of handlers) process.off(name, handler)
     if (signal && process.platform !== 'win32')
       process.kill(process.pid, signal)
-    else process.exitCode = code === 0 ? 0 : code > 0 ? code : 1
+    else process.exitCode = code ?? 1
   })
 }

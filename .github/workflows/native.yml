@@ -1,16 +1,22 @@
 name: md-explorer
 on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: md-explorer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
   native:
+    name: native (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - run: rustup default stable
       - name: Build without browser assets
         run: cargo build --locked --release -p md-explorer --no-default-features --target-dir target/tui-only
@@ -20,14 +26,14 @@ jobs:
           cli=target/tui-only/release/md-explorer
           "$cli" --version
           if "$cli" web; then exit 1; fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: terminal-${{ matrix.os }}
           path: |
             target/tui-only/release/md-explorer
             target/tui-only/release/md-explorer.exe
           if-no-files-found: error
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -42,7 +48,10 @@ jobs:
       - name: Check offline installation
         run: npm run test:package
       - name: Install Chromium
-        run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+        shell: bash
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then npx playwright install-deps chromium; fi
+          npx playwright install chromium
       - name: Test the browser with Playwright
         run: npm test
       - name: Check formatting and Rust warnings
@@ -56,23 +65,29 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pty"
           source "$RUNNER_TEMP/pty/bin/activate"
           pip install pexpect pyte
+          python tests/graphics.py target/release/md-explorer
           python tests/terminal.py target/tui-only/release/md-explorer --only
-          python tests/terminal.py target/release/md-explorer
-          MD_TEST_PTY=1 node tests/package.mjs
-      - uses: actions/upload-artifact@v7
+          args=()
+          if [[ $RUNNER_OS == Linux ]]; then args+=(--browser); fi
+          python tests/terminal.py target/release/md-explorer "${args[@]}"
+          MD_TEST_PTY=1 npm run test:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: md-explorer-${{ matrix.os }}
           path: "*.tgz"
           if-no-files-found: error
   release:
+    name: release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: native
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: write # Publish archives and update the Homebrew formula.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: md-explorer-*
           path: packages
@@ -89,22 +104,28 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "md-explorer $GITHUB_REF_NAME" \
             --generate-notes --notes "Download the .tar.gz or .zip for your platform and verify it against SHA256SUMS. The standalone reader requires neither Cargo nor Node.js. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#getting-started)." release/*
       - name: Update the Homebrew tap on main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add Formula/md-explorer.rb
           git commit -m "Update md-explorer Homebrew formula to $GITHUB_REF_NAME"
-          git push origin HEAD:main
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:main
   npm:
+    name: npm
+    environment: npm
     if: vars.NPM_PUBLISH == 'true' && startsWith(github.ref, 'refs/tags/v') && !failure() && !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
     needs: [native, release]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      id-token: write
+      id-token: write # Issue npm provenance and trusted publishing tokens.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org

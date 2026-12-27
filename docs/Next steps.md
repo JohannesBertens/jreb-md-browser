@@ -57,7 +57,7 @@ Code spans and fences preserve the example syntax. The core assigns IDs to secti
 
 ## 3. Navigate long documents
 
-Inspired by [Outline](https://obsidian.md/help/plugins/outline), **On this page** lists document headings. The browser uses bookmarkable fragments. In the terminal press `o`, select a heading and use Backspace to return. In the full build, `w` opens the current section in the browser.
+Inspired by [Outline](https://obsidian.md/help/plugins/outline), **On this page** lists document headings. The browser uses bookmarkable fragments. In the terminal press `o`, select a heading and use Backspace to return. In the full build, Ctrl+P opens the current section in the browser.
 
 **Acceptance test.** Link to the second of two identically named headings below a large diagram. Reload, go to another page, then go Back. The intended heading should remain in view at desktop and phone widths.
 

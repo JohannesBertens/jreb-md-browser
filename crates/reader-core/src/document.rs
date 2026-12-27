@@ -116,3 +116,11 @@ impl Node {
         }
     }
 }
+
+/// A source byte offset lets readers share a location across different layouts.
+#[derive(Clone, Debug, Serialize)]
+pub struct ReadingPosition {
+    pub file: String,
+    pub fragment: String,
+    pub offset: Option<usize>,
+}

@@ -32,6 +32,8 @@ test('wire compatibility and shared navigation fixture', async (t) => {
   assert.equal(refs.length, 1)
   assert.equal(refs[0].file, expected.initial)
   const index = await json('~/v2/index')
+  assert.equal(index.sync, false)
+  assert.equal((await fetch(url + '~/v2/navigation')).status, 404)
   assert.equal(index.initial, expected.initial)
   const doc = await json('~/v2/page/' + expected.target)
   assert.equal(index.revision, doc.revision)
@@ -95,7 +97,7 @@ test('file search drops stale replies and preserves early keyboard input', async
   await input.fill('guide')
   await input.press('Enter')
   await page.waitForURL('**/notes/Guide.md')
-  await page.locator('article h1').waitFor()
+  assert.equal(await page.locator('article h1').textContent(), 'Guide')
 })
 
 test('navigate to a specific match in a tilde folder and report skipped notes', async (t) => {
@@ -133,4 +135,69 @@ test('navigate to a specific match in a tilde folder and report skipped notes', 
   await page.locator('details[open] mark').waitFor()
   assert.equal(await page.locator('mark').innerText(), 'café')
   await page.waitForFunction(() => scrollY > 0)
+})
+
+test('only off-origin web links open isolated tabs', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'reader-links-'))
+  const { server, url } = await start(root)
+  const browser = await chromium.launch()
+  t.after(async () => {
+    await browser.close()
+    await server.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  await writeFile(
+    join(root, 'README.md'),
+    [
+      '# Start',
+      '[Secure](https://external.invalid/site)',
+      '[Plain](http://external.invalid/site)',
+      '[Relative](//external.invalid/relative)',
+      '[Mail](mailto:reader@example.org)',
+      '[Here](#start)',
+      '[Local](next.md)',
+      '[Absolute](' + url + 'next.md)',
+    ].join('\n\n'),
+  )
+  await writeFile(join(root, 'next.md'), '# Destination')
+  const page = await browser.newPage()
+  const context = page.context()
+  await context.route('**://external.invalid/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: 'External' }),
+  )
+  await page.goto(url)
+  const link = (name) =>
+    page.locator('article').getByRole('link', { name, exact: true })
+  await link('Secure').waitFor()
+  const original = page.url()
+  for (const name of ['Secure', 'Plain', 'Relative']) {
+    const anchor = link(name)
+    assert.equal(await anchor.getAttribute('target'), '_blank')
+    assert.equal(await anchor.getAttribute('rel'), 'noopener noreferrer')
+    const opened = context.waitForEvent('page')
+    await anchor.click()
+    const tab = await opened
+    await tab.waitForLoadState()
+    assert.equal(tab.url(), await anchor.evaluate((a) => a.href))
+    assert.deepEqual(
+      await tab.evaluate(() => [window.opener, document.referrer]),
+      [null, ''],
+    )
+    await tab.close()
+    assert.equal(page.url(), original)
+  }
+  for (const name of ['Mail', 'Here', 'Local', 'Absolute']) {
+    assert.equal(await link(name).getAttribute('target'), null)
+    assert.equal(await link(name).getAttribute('rel'), null)
+  }
+  assert.equal(
+    await link('Mail').getAttribute('href'),
+    'mailto:reader@example.org',
+  )
+  await link('Here').click()
+  await page.waitForURL(original + '#start')
+  await link('Local').click()
+  await page.waitForURL(url + 'next.md')
+  assert.equal(await page.locator('article h1').textContent(), 'Destination')
+  assert.equal(context.pages().length, 1)
 })

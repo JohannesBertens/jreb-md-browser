@@ -1,5 +1,5 @@
 use crate::{
-    Handoff,
+    Browser,
     layout::{Action, Page, accent, clean},
     selection::Selection,
     worker::{Answer, Job, Worker},
@@ -102,7 +102,7 @@ enum Target {
     Reader,
 }
 
-pub struct App {
+pub struct App<'a> {
     targets: Vec<(Rect, Target)>,
     selection: Option<Selection>,
     folder: String,
@@ -110,9 +110,11 @@ pub struct App {
     worker: Worker,
     doc: Option<Document>,
     media: crate::media::Media,
+    pub graphics: crate::graphics::Graphics,
     source_mode: bool,
     position: Position,
     pending: Option<Position>,
+    from_browser: bool,
     history: Vec<Position>,
     mode: Mode,
     previous: Mode,
@@ -128,22 +130,24 @@ pub struct App {
     top: usize,
     left: u16,
     status: String,
-    web: bool,
+    browser: Option<&'a mut dyn Browser>,
     help: bool,
 }
-impl App {
-    pub fn new(ws: Arc<Workspace>, web: bool) -> Self {
+impl<'a> App<'a> {
+    pub fn new(ws: Arc<Workspace>, browser: Option<&'a mut dyn Browser>) -> Self {
         let mut a = Self {
             targets: Vec::new(),
             selection: None,
             folder: ws.folder.clone(),
             catalog: ws.catalog(),
-            worker: Worker::start(ws),
+            worker: Worker::start(ws, crate::graphics::detect()),
+            graphics: Default::default(),
             doc: None,
             media: Default::default(),
             source_mode: false,
             position: Position::default(),
             pending: None,
+            from_browser: false,
             history: vec![],
             mode: Mode::Read,
             previous: Mode::Read,
@@ -159,7 +163,7 @@ impl App {
             top: 0,
             left: 0,
             status: String::new(),
-            web,
+            browser,
             help: false,
         };
         a.build_tree();
@@ -203,9 +207,40 @@ impl App {
         }
         self.tree_index = self.tree_index.min(self.tree.len().saturating_sub(1));
     }
+    fn source(&self) -> usize {
+        self.page.rows.get(self.top).map_or(0, |row| row.source)
+    }
+    fn share_scroll(&mut self) {
+        let Some(doc) = &self.doc else { return };
+        let end = self.page.rows.len().saturating_sub(self.height);
+        let offset = if self.top == 0 {
+            0
+        } else if end > 0 && self.top >= end {
+            doc.root.span.end
+        } else {
+            self.source()
+        };
+        if let Some(browser) = &mut self.browser {
+            browser.scroll(&doc.file, offset);
+        }
+    }
+
+    fn follow_scroll(&mut self, offset: usize) {
+        let end = self.page.rows.len().saturating_sub(self.height);
+        self.top = if self
+            .doc
+            .as_ref()
+            .is_some_and(|doc| offset >= doc.root.span.end)
+        {
+            end
+        } else {
+            self.page.source_row(offset).min(end)
+        };
+        self.position.focus = None;
+    }
     fn current(&self) -> Position {
         let mut pos = self.position.clone();
-        pos.source = self.page.rows.get(self.top).map_or(0, |r| r.source);
+        pos.source = self.source();
         pos.fragment.clear();
         pos
     }
@@ -237,6 +272,33 @@ impl App {
     }
     pub fn update(&mut self) -> bool {
         let mut dirty = false;
+        if let Some(browser) = &mut self.browser
+            && let Some(page) = browser.changed()
+        {
+            if let Some(offset) = page.offset
+                && self.pending.is_none()
+                && self.position.file == page.file
+            {
+                self.follow_scroll(offset);
+            } else if let Some(offset) = page.offset
+                && let Some(pending) = &mut self.pending
+                && pending.file == page.file
+            {
+                pending.source = offset;
+                pending.fragment.clear();
+            } else {
+                self.help = false;
+                self.selection = None;
+                let mut pos = Position::at(page.file, page.fragment);
+                if let Some(offset) = page.offset {
+                    pos.source = offset;
+                    pos.fragment.clear();
+                }
+                self.load(pos, self.pending.is_none());
+                self.from_browser = true;
+            }
+            dirty = true;
+        }
         while let Ok(reply) = self.worker.replies.try_recv() {
             if !self.worker.current(reply.generation)
                 || reply.catalog.revision < self.catalog.revision
@@ -253,6 +315,7 @@ impl App {
             match reply.result {
                 Err(e) => {
                     self.pending = None;
+                    self.from_browser = false;
                     self.status = format!("Cannot open or search: {e} · r to refresh")
                 }
                 Ok(Answer::Page(doc)) => {
@@ -295,10 +358,22 @@ impl App {
                             pos.source = offset
                         }
                     }
+                    if !self.from_browser
+                        && let Some(browser) = &mut self.browser
+                    {
+                        browser.navigate(&pos.file, &pos.fragment);
+                    }
+                    let remote = self.from_browser;
+                    self.from_browser = false;
                     self.position = pos;
                     self.doc = Some(doc);
                     self.layout(self.position.source);
-                    if !self.position.fragment.is_empty() {
+                    if !remote && self.position.fragment.is_empty() {
+                        self.share_scroll();
+                    }
+                    if self.position.source > 0 && remote {
+                        self.follow_scroll(self.position.source)
+                    } else if !self.position.fragment.is_empty() {
                         if let Some(row) = self.page.anchors.get(&self.position.fragment) {
                             self.top = *row
                         } else {
@@ -488,7 +563,7 @@ impl App {
             _ => "Enter to follow".into(),
         };
     }
-    pub fn key(&mut self, key: KeyEvent, handoff: &mut Option<&mut Handoff>) -> bool {
+    pub fn key(&mut self, key: KeyEvent) -> bool {
         let ctrl = key.modifiers.contains(M::CONTROL);
         let code = key.code;
         let interrupt = ctrl && code == K::Char('c');
@@ -534,6 +609,24 @@ impl App {
             return true;
         }
         self.status.clear();
+        if ((ctrl && code == K::Char('p'))
+            || (code == K::Char('w') && matches!(self.mode, Mode::Read | Mode::Tree)))
+            && let Some(browser) = &mut self.browser
+        {
+            let source = self.page.rows.get(self.top).map_or(0, |row| row.source);
+            let section = self
+                .doc
+                .as_ref()
+                .and_then(|d| d.outline.iter().rfind(|h| h.offset <= source))
+                .map_or("", |h| &h.id);
+            self.status = browser
+                .open(&self.position.file, section)
+                .unwrap_or_else(|e| e.to_string());
+            if self.top > 0 {
+                self.share_scroll();
+            }
+            return true;
+        }
         if ctrl && code == K::Char('f') {
             self.overlay(Mode::Contents);
             return true;
@@ -557,6 +650,7 @@ impl App {
             }
             return true;
         }
+        let old_top = self.top;
         match code {
             K::Char('?') => self.help = true,
             K::Tab | K::BackTab => {
@@ -578,7 +672,7 @@ impl App {
                 self.left = 0;
             }
             K::Char('m') if !self.media.diagrams.is_empty() => {
-                let anchor = self.current().source;
+                let anchor = self.source();
                 self.source_mode = !self.source_mode;
                 self.left = 0;
                 self.layout(anchor);
@@ -588,20 +682,6 @@ impl App {
                     "Visual diagrams · m for source"
                 }
                 .into();
-            }
-            K::Char('w') => {
-                if let Some(open) = handoff {
-                    let id = self
-                        .doc
-                        .as_ref()
-                        .and_then(|d| {
-                            d.outline
-                                .iter()
-                                .rfind(|h| h.offset <= self.current().source)
-                        })
-                        .map_or("", |h| &h.id);
-                    self.status = open(&self.position.file, id).unwrap_or_else(|e| e.to_string());
-                }
             }
             K::Backspace => {
                 if let Some(pos) = self.history.pop() {
@@ -652,6 +732,9 @@ impl App {
                     _ => self.top,
                 }
             }
+        }
+        if self.top != old_top && self.pending.is_none() {
+            self.share_scroll();
         }
         true
     }
@@ -735,7 +818,7 @@ impl App {
             }
         };
         if click {
-            self.key(key.into(), &mut None);
+            self.key(key.into());
         } else {
             let direction = if event.kind == MouseEventKind::ScrollUp {
                 K::Up
@@ -743,13 +826,14 @@ impl App {
                 K::Down
             };
             for _ in 0..3 {
-                self.key(direction.into(), &mut None);
+                self.key(direction.into());
             }
         }
         true
     }
 
     pub fn draw(&mut self, frame: &mut Frame) {
+        self.graphics.begin();
         self.targets.clear();
         let area = frame.area();
         let (w, h) = (area.width, area.height);
@@ -763,8 +847,8 @@ impl App {
         let side = if wide { (w / 4).clamp(22, 34) } else { 0 };
         let width = (w - side - 3) as usize;
         self.height = (h - 3) as usize;
-        if self.width != width {
-            let anchor = self.current().source;
+        if crate::graphics::refresh_cell(&mut self.media.picker) || self.width != width {
+            let anchor = self.source();
             self.width = width;
             self.layout(anchor);
         }
@@ -842,8 +926,14 @@ impl App {
                     Rect::new(reader.x, reader.y + i as u16, reader.width, 1),
                 );
             }
+            // Capture text before inline image encoders put terminal commands in cells.
             if let Some(selection) = &mut self.selection {
                 selection.highlight(frame.buffer_mut());
+            }
+            if !self.help {
+                for picture in &self.page.pictures {
+                    self.graphics.draw(picture, self.top, reader, frame);
+                }
             }
         }
         if overlay {
@@ -896,12 +986,17 @@ impl App {
             }
         } else if overlay {
             " ↑↓ select   Enter open   Esc return"
-        } else if w < 65 {
+        } else if w < 70 || (self.browser.is_some() && w < 83) {
             " Tab panes  / find  ? help  q quit"
         } else {
             " Tab panes  [] links  Enter open  / files  Ctrl+F text  ? help  q quit"
         };
-        frame.render_widget(Line::styled(keys, accent()), Rect::new(0, h - 1, w, 1));
+        let mut footer = Line::styled(keys, accent());
+        let preview = "  Ctrl+P web";
+        if self.browser.is_some() && !overlay && footer.width() + preview.len() <= usize::from(w) {
+            footer.push_span(preview);
+        }
+        frame.render_widget(footer, Rect::new(0, h - 1, w, 1));
         if self.help {
             frame.render_widget(ratatui::widgets::Clear, area);
             let mut help = vec![
@@ -922,8 +1017,8 @@ impl App {
                 " Esc         Dismiss",
                 " q           Quit",
             ];
-            if self.web {
-                help.push(" w           Open in browser")
+            if self.browser.is_some() {
+                help.push(" Ctrl+P      Open in browser")
             }
             frame.render_widget(Paragraph::new(help.join("\n")), area)
         }

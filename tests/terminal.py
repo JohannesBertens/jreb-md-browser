@@ -2,12 +2,16 @@
 
 import base64
 import os
+import re
+import shutil
 import signal
+import socket
 import sys
 import tempfile
 import termios
 import time
 from pathlib import Path
+
 import pexpect
 import pyte
 
@@ -20,7 +24,7 @@ class Session:
     def __init__(self, path, width=105, height=28):
         self.p = pexpect.spawn(
             binary,
-            [] if terminal_only else ["tui"],
+            [],
             cwd=str(path),
             dimensions=(height, width),
             env=dict(os.environ, TERM="xterm-256color", NO_COLOR="1"),
@@ -82,12 +86,60 @@ class Session:
         assert self.p.exitstatus == 0
 
 
-s = Session(fixtures)
+handoff = "--browser" in sys.argv and not terminal_only
+if handoff:
+    workspace = tempfile.TemporaryDirectory()
+    sample = shutil.copytree(fixtures, Path(workspace.name) / "notes")
+    (sample / "Scroll.md").write_text(
+        "# Scrolling\n\n" + "".join(f"Passage {i:03d} with a little extra text to wrap on small screens.\n\n" for i in range(100)) + '![waiting](https://slow.invalid/image.png)'
+    )
+s = Session(sample if handoff else fixtures)
 s.wait("Field guide")
 assert "# Field guide" not in "\n".join(s.screen.display)
 s.wait("═")
+if handoff:
+    s.key("\x10", "/README.md")
+    origin = re.search(r"http://127\.0\.0\.1:(\d+)", "\n".join(s.screen.display))
+    assert origin
+    browser = pexpect.spawn("node", ["tests/sync.mjs", origin[0]], encoding="utf-8", timeout=12)
+    try:
+        for _ in range(2):
+            s.wait("Second target")
+            s.key("\x7f", "Field guide")
+        browser.expect_exact("Ready for terminal link")
+        s.key("]\r", "Second target")
+        browser.expect_exact("Heading synchronized")
+        s.wait("This Café")
+        s.wait("Field guide")
+        browser.expect_exact("Navigation synchronized")
+        browser.sendline("continue")
+        browser.expect_exact("Browser scrolled")
+        s.wait("Passage 050")
+        assert "Passage 050" in "\n".join(s.screen.display[:4])
+        s.key("\033[B" * 10, "Passage 066")
+        browser.expect_exact("Terminal scrolled")
+        s.key("\033[F", "Passage 099")
+        browser.expect_exact("At bottom")
+        s.key("\033[H", "Passage 000")
+        browser.expect_exact("Search ready")
+        s.key("\x06Passage 070", "Scroll.md  ·")
+        s.key("\r", "Passage 070 with")
+        browser.expect_exact("Search synchronized")
+        s.key("\x7f", "Passage 000")
+        browser.expect_exact("Browser search synchronized")
+        s.wait("Passage 035")
+        browser.sendline("continue")
+        browser.expect(pexpect.EOF)
+        assert "Scroll synchronized" in browser.before, browser.before
+        s.wait("Field guide")
+    finally:
+        browser.close()
+        if browser.exitstatus:
+            print(browser.before)
 s.key("]", "Enter → notes/Guide.md#setup-1")
 s.key("\r", "Second target")
+if handoff:
+    s.key("\x10", origin[0] + "/notes/Guide.md?sync#setup-1")
 s.key("b", "Backlinks")
 s.key("\033", "Second target")
 s.key("o", "On this page")
@@ -106,9 +158,12 @@ s.wait("Second target")
 s.key("\t", "README.md")
 s.key("\t", "Second target")
 s.key("?", "md-explorer")
-assert ("Open in browser" in "\n".join(s.screen.display)) != terminal_only
+assert ("Ctrl+P      Open in browser" in "\n".join(s.screen.display)) != terminal_only
 s.key("\033", "Second target")
 s.close()
+if handoff:
+    with socket.socket() as sock:
+        assert sock.connect_ex(("127.0.0.1", int(origin[1]))) != 0
 if "--launcher" in sys.argv:
     print("Packed terminal streams passed")
     sys.exit(0)

@@ -38,7 +38,7 @@ pub struct Worker {
     pub replies: mpsc::Receiver<Reply>,
 }
 impl Worker {
-    pub fn start(ws: Arc<Workspace>) -> Self {
+    pub fn start(ws: Arc<Workspace>, picker: Option<ratatui_image::picker::Picker>) -> Self {
         let queue = Arc::new(Queue::default());
         let (tx, replies) = mpsc::channel();
         let shared = queue.clone();
@@ -80,7 +80,7 @@ impl Worker {
                         .transpose()
                         .map(|page| {
                             Answer::Page(page.map(|doc| {
-                                let media = crate::media::Media::load(&ws, &doc);
+                                let media = crate::media::Media::load(&ws, &doc, picker.clone());
                                 Box::new((doc, media))
                             }))
                         })

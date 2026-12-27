@@ -2,7 +2,7 @@ import { spawn, execFileSync, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { binary, target } from '../packaging/platform.js'
@@ -16,14 +16,14 @@ const options = {
     npm_config_offline: 'true',
   },
 }
+const npmCli =
+  process.env.npm_execpath ??
+  join(
+    dirname(process.execPath),
+    process.platform === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : 'npm',
+  )
 const npm = (...args) =>
-  process.env.npm_execpath
-    ? execFileSync(
-        process.execPath,
-        [process.env.npm_execpath, ...args],
-        options,
-      ).trim()
-    : execFileSync('npm', args, options).trim()
+  execFileSync(process.execPath, [npmCli, ...args], options).trim()
 try {
   const tarballs = ['native', 'launcher'].map((name) =>
     npm('pack', '--silent', resolve('dist', name)),
@@ -57,9 +57,13 @@ try {
     )
   }
   if (process.env.MD_TEST_PTY)
-    execFileSync('python3', ['tests/terminal.py', bin, '--launcher'], {
-      stdio: 'inherit',
-    })
+    execFileSync(
+      join(process.env.VIRTUAL_ENV, 'bin/python3'),
+      ['tests/terminal.py', bin, '--launcher'],
+      {
+        stdio: 'inherit',
+      },
+    )
   if (process.platform !== 'win32') {
     const child = spawn(bin, ['--no-open'], options)
     const timer = setTimeout(() => child.kill('SIGTERM'), 10000)

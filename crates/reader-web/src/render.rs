@@ -98,7 +98,7 @@ fn table(n: &Node, align: &[Align], hit: &Hit) -> String {
             s.push_str("<tbody>")
         }
         let tag = if head { "th" } else { "td" };
-        s.push_str("<tr>");
+        write!(s, "<tr data-source=\"{}\">", row.span.start).unwrap();
         for (i, c) in row.children.iter().enumerate() {
             let a = match align.get(i) {
                 Some(Align::Left) => " align=\"left\"",
@@ -121,11 +121,17 @@ fn table(n: &Node, align: &[Align], hit: &Hit) -> String {
 }
 fn html(n: &Node, hit: &Hit) -> String {
     let children = || n.children.iter().map(|c| html(c, hit)).collect::<String>();
+    let source = n.span.start;
     let wrap = |tag: &str| format!("<{tag}>{}</{tag}>", children());
+    let block = |tag: &str| format!("<{tag} data-source=\"{source}\">{}</{tag}>", children());
     match &n.kind {
         Root | Head | Row | Cell => children(),
-        Paragraph => wrap("p"),
-        Heading(level, id) => format!("<h{level} id=\"{}\">{}</h{level}>", escape(id), children()),
+        Paragraph => block("p"),
+        Heading(level, id) => format!(
+            "<h{level} data-source=\"{source}\" id=\"{}\">{}</h{level}>",
+            escape(id),
+            children()
+        ),
         Text(s) => marked(s, n, hit),
         Break(true) => "<br>".into(),
         Break(false) => "\n".into(),
@@ -133,7 +139,7 @@ fn html(n: &Node, hit: &Hit) -> String {
         Quote => wrap("blockquote"),
         List(None) => wrap("ul"),
         List(Some(i)) => format!("<ol start=\"{i}\">{}</ol>", children()),
-        Item => wrap("li"),
+        Item => block("li"),
         Task(checked) => format!(
             "<input type=\"checkbox\" disabled{}> ",
             if *checked { " checked" } else { "" }
@@ -143,7 +149,7 @@ fn html(n: &Node, hit: &Hit) -> String {
         Strike => wrap("del"),
         Code(s) => format!("<code>{}</code>", marked(s, n, hit)),
         Fence(lang) => format!(
-            "<pre><code class=\"language-{}\">{}</code></pre>",
+            "<pre data-source=\"{source}\"><code class=\"language-{}\">{}</code></pre>",
             if lang.is_empty() {
                 "no-highlight".into()
             } else {
@@ -153,7 +159,7 @@ fn html(n: &Node, hit: &Hit) -> String {
         ),
         Table(a) => table(n, a, hit),
         Definition => wrap("dl"),
-        Term => wrap("dt"),
+        Term => block("dt"),
         Description => wrap("dd"),
         Anchor(id) => format!("<a name=\"{}\"></a>", escape(id)),
         Ref(r) => {
@@ -200,7 +206,7 @@ fn html(n: &Node, hit: &Hit) -> String {
                 "Properties"
             };
             format!(
-                "<details class=\"properties\"><summary>{title}</summary><dl>{fields}</dl></details>"
+                "<details data-source=\"{source}\" class=\"properties\"><summary>{title}</summary><dl>{fields}</dl></details>"
             )
         }
         Callout { kind, title, open } => {
@@ -211,14 +217,14 @@ fn html(n: &Node, hit: &Hit) -> String {
             };
             if let Some(open) = open {
                 format!(
-                    "<details class=\"callout {kind}\"{}><summary>{}</summary>{}</details>",
+                    "<details data-source=\"{source}\" class=\"callout {kind}\"{}><summary>{}</summary>{}</details>",
                     if *open { " open" } else { "" },
                     title,
                     children()
                 )
             } else {
                 format!(
-                    "<aside class=\"callout {kind}\"><strong>{}</strong>{}</aside>",
+                    "<aside data-source=\"{source}\" class=\"callout {kind}\"><strong>{}</strong>{}</aside>",
                     title,
                     children()
                 )

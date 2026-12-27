@@ -163,9 +163,12 @@ nav a[aria-current] {
   color: #603e0f;
   font-weight: 600;
 }
+article,
+#backlinks {
+  width: min(100ch, 100% - 3rem);
+}
 article {
   margin: clamp(1rem, 4vw, 4rem) auto 15vh;
-  width: min(68ch, 100% - 3rem);
   font:
     1.16rem/1.68 Source,
     Georgia,
@@ -489,7 +492,6 @@ article {
   margin-bottom: 3rem;
 }
 #backlinks {
-  width: min(68ch, 100% - 3rem);
   margin: 0 auto 15vh;
   font:
     1.16rem Source,

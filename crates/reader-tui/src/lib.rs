@@ -1,5 +1,6 @@
 mod app;
 mod diagram;
+mod graphics;
 mod layout;
 mod media;
 mod selection;
@@ -18,7 +19,12 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-pub type Handoff<'a> = dyn FnMut(&str, &str) -> io::Result<String> + 'a;
+pub trait Browser {
+    fn open(&mut self, file: &str, fragment: &str) -> io::Result<String>;
+    fn navigate(&mut self, file: &str, fragment: &str);
+    fn scroll(&mut self, file: &str, offset: usize);
+    fn changed(&mut self) -> Option<reader_core::ReadingPosition>;
+}
 
 struct Screen;
 impl Screen {
@@ -40,7 +46,7 @@ impl Drop for Screen {
         let _ = disable_raw_mode();
     }
 }
-pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<()> {
+pub fn run(ws: Arc<Workspace>, browser: Option<&mut dyn Browser>) -> io::Result<()> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(io::Error::other("tui requires an interactive terminal"));
     }
@@ -50,7 +56,7 @@ pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<
     let mut signals = Signals::new([SIGTERM, SIGINT, SIGHUP, SIGTSTP, SIGCONT])?;
     let mut screen = Screen::enter()?;
     let mut term = Terminal::new(CrosstermBackend::new(io::stdout()))?;
-    let mut app = app::App::new(ws, handoff.is_some());
+    let mut app = app::App::new(ws, browser);
     let mut dirty = true;
     loop {
         #[cfg(unix)]
@@ -58,6 +64,7 @@ pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<
             match signal {
                 SIGTERM | SIGINT | SIGHUP => return Ok(()),
                 SIGTSTP => {
+                    app.graphics.clear()?;
                     drop(screen);
                     signal_hook::low_level::raise(SIGSTOP)?;
                     screen = Screen::enter()?;
@@ -72,6 +79,7 @@ pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<
         dirty |= app.update();
         if dirty {
             term.draw(|frame| app.draw(frame))?;
+            app.graphics.flush()?;
             dirty = false
         }
         if event::poll(Duration::from_millis(32))? {
@@ -84,17 +92,21 @@ pub fn run(ws: Arc<Workspace>, mut handoff: Option<&mut Handoff>) -> io::Result<
                         signal_hook::low_level::raise(SIGTSTP)?;
                         continue;
                     }
-                    if !app.key(key, &mut handoff) {
+                    if !app.key(key) {
                         break;
                     }
                     dirty = true
                 }
                 Event::Mouse(mouse) => dirty = app.mouse(mouse),
-                Event::Resize(..) => dirty = true,
+                Event::Resize(..) => {
+                    app.graphics.clear()?;
+                    dirty = true;
+                }
                 _ => (),
             }
         }
     }
+    app.graphics.clear()?;
     drop(screen);
     Ok(())
 }
