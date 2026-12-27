@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory() as folder:
         '<text x="20" y="130" font-family="Arial, DejaVu Sans, Liberation Sans, sans-serif" '
         'font-size="90">Search → result</text></svg>'
     )
+    first_render = True
     for program, reply, marker in [
         ("herdr", kitty, place),
         ("herdr", kitty + b"\x1b[?62;22c\x1b[0n", place),
@@ -36,19 +37,19 @@ with tempfile.TemporaryDirectory() as folder:
         env = dict(os.environ, TERM="xterm-256color", TERM_PROGRAM=program)
         for key in ["TMUX", "NO_COLOR", "LC_TERMINAL", "WEZTERM_EXECUTABLE"]:
             env.pop(key, None)
-        # Finish spawning the PTY before starting the reader’s 180 ms probe.
-        gate = 'read -r start && exec "$1"'
-        with pexpect.spawn("/bin/sh", ["-c", gate, "sh", binary],
-                           cwd=folder, env=env, dimensions=(12, 63),
+        with pexpect.spawn(binary, cwd=folder, env=env, dimensions=(12, 63),
                            timeout=30, maxread=8192, searchwindowsize=8448) as p:
+            # A terminal answers immediately. Do not spend the probe deadline in pexpect.
             p.delaybeforesend = None
             # The high-density upload is several MiB in small PTY reads.
             p.delayafterread = None
-            p.sendline(b"start")
             p.expect_exact(b"\x1b[5n")
             unmeasured = reply.endswith(b"\x1b[0n")
             p.send(reply if unmeasured else reply + cells)
-            p.expect_exact(marker)
+            # Cold system font loading for the first SVG can take over 30 s
+            # on Intel macOS runners. Keep later interactions on the normal deadline.
+            p.expect_exact(marker, timeout=120 if first_render else -1)
+            first_render = False
             if unmeasured:
                 assert b"s=1200,v=600," in p.before
             elif marker == place:
