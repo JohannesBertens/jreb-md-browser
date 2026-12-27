@@ -10,11 +10,13 @@ The [architecture guide](docs/Architecture.md) shows how `reader-core` supplies 
 
 Download the archive for your computer from [GitHub Releases](https://github.com/JohannesBertens/jreb-md-browser/releases/latest). Choose `darwin-arm64` for Apple silicon, `darwin-x64` for Intel Macs, `linux-x64-gnu` for x64 Linux with glibc or `win32-x64` for Windows. Compare its SHA-256 with the entry in `SHA256SUMS`, extract it and place `md-explorer` (Windows uses `md-explorer.exe`) on your PATH. The binary includes both readers and needs neither Node.js nor Cargo.
 
-On macOS or x64 Linux you can also use Homebrew.
+On macOS or x64 Linux you can also use Homebrew. Review the [formula](https://github.com/JohannesBertens/jreb-md-browser/blob/main/Formula/md-explorer.rb) first. Skip the trust command if your Homebrew version does not support it.
 
 ```sh
-brew tap JohannesBertens/md-explorer https://github.com/JohannesBertens/jreb-md-browser
-brew install JohannesBertens/md-explorer/md-explorer
+brew tap johannesbertens/md-explorer https://github.com/JohannesBertens/jreb-md-browser
+# For Homebrew versions that require trust, review the formula before trusting it.
+brew trust --formula johannesbertens/md-explorer/md-explorer
+brew install johannesbertens/md-explorer/md-explorer
 ```
 
 With Node.js 22 or newer and npm 11 you can run the GitHub launcher in any folder. It uses prebuilt GitHub Release packages, with no compilation or install scripts.
