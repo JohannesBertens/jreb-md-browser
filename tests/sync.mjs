@@ -18,8 +18,11 @@ try {
   const posts = [],
     scrolls = []
   context.on('response', (r) => {
-    if (r.request().method() === 'POST')
-      (r.url().includes('offset=') ? scrolls : posts).push(r.status())
+    if (r.request().method() !== 'POST') return
+    const params = new URL(r.url()).searchParams
+    if (!params.has('offset')) posts.push(r.status())
+    // Resizing the previous document can scroll it before navigation.
+    else if (params.get('file') === 'Scroll.md') scrolls.push(r.status())
   })
   const page = await context.newPage()
   const mirror = await context.newPage()
@@ -59,8 +62,10 @@ try {
   await mirror.waitForURL(origin + '/Scroll.md', {
     waitUntil: 'domcontentloaded',
   })
-  await page.getByText('Passage 050').waitFor()
-  await page.evaluate(() => document.fonts.ready)
+  for (const tab of [page, mirror]) {
+    await tab.getByText('Passage 050').waitFor()
+    await tab.evaluate(() => document.fonts.ready)
+  }
   assert.ok(
     await page.locator('article').evaluate((el) => el.clientWidth > 850),
   )
