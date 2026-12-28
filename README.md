@@ -288,6 +288,10 @@ target/tui-only/release/md-explorer
 | Images look like blocks | Check the [terminal graphics table](#terminal-images), unset `NO_COLOR` and restart the reader. Try the browser for full detail. |
 | A note is missing | Check the working directory, extension and [access rules](#local-access). Save the file as UTF-8 and refresh. |
 
+## Pi Roam plugin
+
+**Markdown libraries** is a [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin) built on the same core, compiled to WebAssembly: read a folder of notes on a machine your Pi reaches with its tree, outline, wiki links, backlinks, link graph and search, and let agents search it and open its pages beside the conversation, with nothing installed on that machine. It is published on npm as `jreb-md-explorer`; install it with `pi-roam plugin install npm:jreb-md-explorer` or **Add plugin** on the Plugins page. See the plugin's [README](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md).
+
 ## Development
 
 See [Contributing](CONTRIBUTING.md) for the project layout, coding agent guidance and pull request checklist.
@@ -299,6 +303,6 @@ Before committing or pushing, run the local suite on macOS, Linux or WSL. Instal
 ./scripts/check.sh  # Before commit and push
 ```
 
-The check script builds both variants with shared Cargo dependencies and leaves the full reader in `target/release`. It runs Rust, browser, sync, terminal and offline installation tests. Use `npm start` to rebuild and run the full reader during development.
+The check script builds both variants with shared Cargo dependencies and leaves the full reader in `target/release`. It runs Rust, browser, sync, terminal and offline installation tests, then the Pi Roam plugin's checks and tests (`plugin/`). Use `npm start` to rebuild and run the full reader during development.
 
 See [Architecture](docs/Architecture.md) for parsing, rendering and performance, [Next steps](docs/Next%20steps.md) for feature plans and [Releasing](docs/Releasing.md) for distribution checks.

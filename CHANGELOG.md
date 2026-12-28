@@ -2,11 +2,16 @@
 
 ## Unreleased
 
+- Added **Markdown libraries**, a [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin) in `plugin/` (`jreb.md-explorer`, published on npm as `jreb-md-explorer`): read a folder of notes in Pi Roam with its tree, outline, wiki links, backlinks, link graph and search, through the Markdown core compiled to WebAssembly and running on the Pi's server, with nothing installed on the machine that holds the notes. Agents search a library and open its pages beside the conversation.
+- The repository's suite covers the plugin: `./scripts/setup.sh` installs its dependencies and `./scripts/check.sh` runs its checks, its server, worker and hot-swap tests and its page tests.
 - Internal: the core builds for wasm32. File access sits behind a `Source` trait with a local-folder and a host-fed
   snapshot implementation, the document tree serializes to JSON, `$…$` and `$$…$$` become math nodes (shown as the
   TeX as written), and the web reader's HTML rendering lives in the core. A C ABI over the core (`crates/md-wasm`)
-  builds to `plugin/vendor/md_wasm.wasm` in CI and with `packaging/wasm.sh`, checked by a Node smoke test. A Pi Roam
-  plugin uses it; the terminal and browser readers behave as before.
+  builds to `plugin/vendor/md_wasm.wasm` in CI and with `packaging/wasm.sh`, checked by a Node smoke test. The terminal
+  and browser readers behave as before.
+- Internal: the pseudo-terminal tests keep reading through pyte's error on a partially overwritten wide cell, so the
+  paired journey no longer fails about one run in five. Node's default test discovery no longer reaches the plugin's
+  tests: the standalone suite names its four test files.
 
 ## [v0.7.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.7.0) — 2026-12-28
 

@@ -1,6 +1,6 @@
-# One Markdown library, two readers
+# One Markdown library, two readers and a plugin
 
-Run `md-explorer web` or `md-explorer tui` from the directory you want to read. Both commands open a Rust `Workspace` rooted at the current directory. Each reader calls the same library directly. You can use the terminal over SSH without a browser or a running server.
+Run `md-explorer web` or `md-explorer tui` from the directory you want to read. Both commands open a Rust `Workspace` rooted at the current directory. Each reader calls the same library directly. You can use the terminal over SSH without a browser or a running server. The same core runs a third way: compiled to WebAssembly behind a small C ABI, it powers [Markdown libraries](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin), a Pi Roam plugin that reads a folder of notes on a machine the Pi reaches, with nothing installed there.
 
 [Build instructions](../README.md#getting-started) · [Research and next steps](Next%20steps.md) · [Source repository](https://github.com/JohannesBertens/jreb-md-browser)
 
@@ -16,12 +16,17 @@ flowchart TD
     Core --> Files[Local Markdown and assets]
     Web --> Browser[Paperback in the browser]
     TUI --> Terminal[Terminal screen]
+    Wasm[md-wasm, WebAssembly] --> Core
+    Plugin[plugin jreb.md-explorer, Pi Roam] --> Wasm
+    Plugin --> Remote[Markdown on a machine the Pi reaches]
+    Plugin --> Page[Pi Roam's page]
 ```
 
 | Crate | Responsibilities | Main files under `crates/<crate>/src` |
 | --- | --- | --- |
 | `md-explorer` | Select a mode, open the workspace, start the chosen reader and connect browser handoff | `main.rs` |
 | `reader-core` | File access behind the `Source` trait (the local folder, or entries and texts a host feeds it), catalog, Markdown syntax, link targets, outline, the HTML and JSON forms of a document, search and backlinks | `workspace.rs`, `source.rs`, `native.rs`, `snapshot.rs`, `parse.rs`, `document.rs`, `render.rs`, `tree.rs`, `resolve.rs`, `index.rs` |
+| `md-wasm` | The C ABI over the core for WebAssembly: JSON in and out through `mdx_call`, one handle per library, built without the `native` feature | `lib.rs` |
 | `reader-web` | HTTP routes and embedded browser assets | `lib.rs` |
 | `reader-tui` | Terminal lifecycle, background work, layout, navigation, selection and media | `lib.rs`, `worker.rs`, `app.rs`, `layout.rs`, `selection.rs`, `diagram.rs`, `media.rs` |
 
@@ -91,12 +96,40 @@ Local images pass through the same workspace access checks as browser assets. Th
 
 At startup `graphics.rs` probes terminal capabilities before keyboard polling begins. It fits images to physical cells, pads the last cell and reserves document rows for scrolling. With no pixel metrics, Kitty and OSC 1337 use a nominal 20 × 40 pixel cell and let the terminal scale the result. Kitty uploads each visible image once and moves a cropped placement on scroll. Hidden placements are deleted. The other protocols use slices from `ratatui-image`. Text-only terminals render two pixels per cell with Unicode half blocks and shades in monochrome mode. It never fetches remote images. The full build offers Ctrl+P to open the current section on a loopback server. The terminal-only build needs no browser or listening port.
 
+## The wasm module and the Pi Roam plugin
+
+The core runs a third way: compiled to WebAssembly behind a small C ABI and driven by the server of a Pi Roam plugin, so a folder of notes on a machine the Pi reaches is read in Pi Roam's page with nothing installed on that machine. `crates/md-wasm` is the ABI and `plugin/` the plugin; the standalone readers are untouched by either. [Releasing](Releasing.md) says how a release builds and publishes them.
+
+### The ABI (`crates/md-wasm`)
+
+A `cdylib` (and an `rlib`, for the native tests) over `reader-core` built without its `native` feature, so each `Workspace` sits on a `SnapshotSource` that a host feeds. JSON in, JSON out, no glue code: the host allocates with `mdx_alloc`, writes a method name and its arguments, calls `mdx_call` and frees the answer, a JSON buffer with a trailing NUL whose length comes back through a cell of the host's. One handle is one instance, holding one library. The methods are `load` (the listing: each entry's folder, name, kind, size and modification time; the core answers the catalog and `need`, the notes whose text it lacks), `texts` (the notes' texts, or the ones that failed to read), `document`, `catalog`, `files`, `search`, `graph`, `resolve`, `draft`, `preview`, `check_save` and `version`; the table at the top of `crates/md-wasm/src/lib.rs` is the reference, and every span is a byte offset into the note's UTF-8.
+
+The host declares a library writable at `load` and performs every write itself: the core's editing rules run (`draft`, `preview`, the `check_save` comparison of the tag against the note on disk) while the atomic save stays the host's. A `load` whose listing changed an entry drops that note's held text: the note returns in `need` and `document` answers `need_text` until the host supplies it again. A re-list is thus the one way a change on disk is seen.
+
+`wasm32-unknown-unknown` aborts on a panic. `catch_unwind` answers `panic` as JSON only where the target unwinds (the native tests); on the real module a panic is a trap (a `WebAssembly.RuntimeError` in Node) that takes the handle it ran on and no other, because an instance leaves the handle table while the core runs. The plugin's host maps the trap to `panic`, drops the reader and opens a fresh one for the next call.
+
+The module is built with the workspace's `[profile.wasm]` Cargo profile (`inherits = "release"`, `lto = true`, `codegen-units = 1`, `opt-level = "s"`; `[profile.release]` stays the native one), then tuned with `wasm-opt -Oz -all` (`-all` lets binaryen at rustc's bulk-memory instructions), and must stay under 1.2 MiB (it is about 815 KiB). `packaging/wasm.sh` does all of it locally: build, tune, write `plugin/vendor/wasm.json` (the core's version, the ABI's, the module's SHA-256 and size) and `NOTICES.txt` (the Rust crates linked in, with their license texts), then run `crates/md-wasm/tools/smoke.mjs`, which loads the module in plain Node and checks it against `fixtures/`. The CI `wasm` job runs the same script and uploads `plugin/vendor/*` as an artifact; a release vendors that artifact into the plugin rather than a local build.
+
+### The plugin (`plugin/`)
+
+A plugin folder of its own with a `package.json`, read by Pi Roam as `jreb.md-explorer` ("Markdown libraries") and published from that folder as the npm package `jreb-md-explorer`. Its contract (`plugin/contract.ts`) declares one kind, `jreb.md-explorer.library`: a folder on a machine, with the ticks Read (a Viewer's) and Edit (a Participant's, giving Read and the `draft`, `preview` and `save` methods, which no view or tool uses in 0.1). An answer's fields are the ABI's, snake_case throughout. [plugin/docs/libraries.md](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/docs/libraries.md) is the reference for people and agents.
+
+The server facet (`plugin/server.ts`, `plugin/own.server.ts`) feeds the ABI. `Engine` compiles `vendor/md_wasm.wasm` once per server generation; `Readers` is a local object per library thing that owns one `Reader` (a handle) and lingers ten minutes past its last use. A call on a reader whose listing is older than 30 seconds lists the folder anew and loads it: `listDir` walks the folder eight directories at a time (`listFiles` carries no size or modification time, which the listing needs), the entries go to `load`, the core answers `need`, those notes are read eight at a time within the 64 MiB budget and handed to `texts`, and the catalog's state (`revision`, `fileCount`, `initial`, `partial`) is what the kind's state shows. A page the core lacks the text of (`need_text`) is read alone and asked again. The kind's methods check the caller's reach of the machine at each call (Use: any folder; Read alone: the place's folders only, as Files decides it), then ask the core; `save` lists anew before `check_save` and after the write, which is a temporary file flushed and renamed over the note.
+
+Pictures are served by the plugin's own route, `/x/jreb.md-explorer/asset/<library>/<path>?workspace=<pi>`: the library is held as the person the request is signed in as (403 without Read), the kind's `asset` answers only what the core cataloged, with the core's MIME type (404 for anything else), the file is opened without following its last component, and the answer carries `Content-Security-Policy: default-src 'none'` and serves ranges. The page's CSP keeps remote pictures out; a note shows a remote picture's description instead.
+
+The page facet (`plugin/web.tsx`, `plugin/library/`) draws a library from the kind's `page`, `search` and `graph` answers; the worker facet (`plugin/worker.ts`) gives the agents six tools over the kind, which call the same methods through the thing. The page never loads the module.
+
+### The plugin's tests
+
+The tests build a copy of the plugin without its `node_modules` (`plugin/test/subject.ts` for the server, worker and hot-swap tests, `plugin/test/page.ts` for the page's component tests): built in place, the plugin would find the API's published contract files under its own `node_modules`, where the build takes no source file from, while a copy beside it takes them from the running Pi Roam, as a Pi that installs the plugin does. The hot-swap test and the page tests need Chromium, as the repository's browser tests do. `./scripts/check.sh` runs the plugin's `npm run check` (TypeScript, Biome and `pi-roam plugin check`), `npm test` and `npm run test:page` after the standalone suite; `./scripts/setup.sh` installs the plugin's dependencies.
+
 ## Testing and distribution
 
-Run the [development checks](../README.md#development) after changing the shared library. The [fixture folder](../fixtures/README.md) exercises duplicate headings, links, search ranges, properties, diagrams and a formula. Its document tree is checked against `fixtures/expected-tree.json`. Playwright checks the native browser. HTTP tests cover both API versions. The pseudo-terminal tests exercise both builds, including navigation, selection, clipboard output, resizing and shutdown.
+Run the [development checks](../README.md#development) after changing the shared library. The [fixture folder](../fixtures/README.md) exercises duplicate headings, links, search ranges, properties, diagrams and a formula. Its document tree is checked against `fixtures/expected-tree.json`, on the local source and on the snapshot source alike (`crates/reader-core/tests/contract.rs`), and the ABI is checked natively against the same fixture (`cargo test -p md-wasm`) and as a module in Node (`crates/md-wasm/tools/smoke.mjs`). Playwright checks the native browser. HTTP tests cover both API versions. The pseudo-terminal tests exercise both builds, including navigation, selection, clipboard output, resizing and shutdown.
 
 On a local Linux x64 release build, 20 synthetic documents took 69 ms to open through the first page response and 3 ms for the first search. For 2,000 files the corresponding times were 99 ms and 66 ms. Repeat search took 16 ms and server RSS after indexing was 18 MiB for the larger set. These are single runs. Reproduce with `node tests/benchmark.mjs 2000` on Linux.
 
-Run `./scripts/check.sh` locally before committing and pushing. The [CI workflow](https://github.com/JohannesBertens/jreb-md-browser/blob/main/.github/workflows/native.yml) checks Linux on pull requests and main pushes that affect code. Documentation-only changes skip native builds. Tags and manual runs build the full binary on Linux x64 with glibc, macOS on Intel and Apple silicon, and Windows x64. Both run native pseudo-terminal tests on Linux and macOS. Manual runs also provide terminal-only previews. A manual run on main warms dependency caches for those platforms.
+Run `./scripts/check.sh` locally before committing and pushing. The [CI workflow](https://github.com/JohannesBertens/jreb-md-browser/blob/main/.github/workflows/native.yml) checks Linux on pull requests and main pushes that affect code: the native build, and a `wasm` job that tests the ABI natively, lints the core and the ABI for the wasm target, and builds, tunes, vendors and smoke-tests the module. Documentation-only changes skip both. Tags and manual runs build the full binary on Linux x64 with glibc, macOS on Intel and Apple silicon, and Windows x64. Both run native pseudo-terminal tests on Linux and macOS. Manual runs also provide terminal-only previews. A manual run on main warms dependency caches for those platforms.
 
-`npm run stage` creates the platform package in `dist/native` and the matching launcher in `dist/launcher`. The launcher selects an exact-version package for the platform. Registry publication remains a separate release step. Publish and verify the platform packages first, then the staged launcher. The GitHub launcher selects release tarballs by URL. The npm launcher uses the same files and exact registry versions. See [Releasing](Releasing.md) for checksums, Homebrew and npm setup.
+`npm run stage` creates the platform package in `dist/native` and the matching launcher in `dist/launcher`. The launcher selects an exact-version package for the platform. Registry publication remains a separate release step. Publish and verify the platform packages first, then the staged launcher. The GitHub launcher selects release tarballs by URL. The npm launcher uses the same files and exact registry versions. The plugin is packed from `plugin/` with the CI-built module and published to npm by the same gated job. See [Releasing](Releasing.md) for checksums, Homebrew, npm setup and the plugin.

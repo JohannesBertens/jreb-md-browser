@@ -4,14 +4,14 @@ The five reading features below are available in both native modes of **md-explo
 
 ## What comes next
 
-Version 0.7 adds [local editing](Editing.md) with a live preview and explicit saves. Optional Vim navigation remains a proposal.
+Version 0.7 adds [local editing](Editing.md) with a live preview and explicit saves. The next release ships [Markdown libraries](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin), the Pi Roam plugin built on the same core (`jreb.md-explorer`, version 0.1): a folder of notes on a machine the Pi reaches, read in Pi Roam with its tree, outline, wiki links, backlinks, link graph and search, and agents' tools over it. Plugin 0.2 is planned as: `env.watch`, so a change on disk moves the revision by itself instead of the 30-second listing; a graph laid out on the page; an allowlisted proxy for remote pictures, capped at 5 MiB per image, which the page's CSP keeps out today; editing in the view, over the contract's existing `edit` methods; and "Open as Markdown library" on the coding rail's project rows, once the rail's API allows it. In the standalone readers, drawing math instead of showing the TeX remains to be decided. Optional Vim navigation remains a proposal.
 
 These are proposed follow-up checks and improvements. The five sections below describe the shipped behavior they build on.
 
 1. **Check the same journey in both readers.** Open a project README and a personal note. Follow a wiki link to the second of two identically named headings. Compare the resolved path, heading ID and return position. Add any disagreement to the shared fixture and test it in both Playwright and a pseudo-terminal.
 2. **Make large folders easier to measure.** Run the native benchmark with 20 and 2,000 files, then change one file and repeat a search. Record cold and warm timings separately. Check that renaming a target also updates links in otherwise unchanged files.
 3. **Exercise terminal compatibility.** Try a narrow Herdr pane and a wide local terminal. Check pictures in color and monochrome, inspect diagram source with `m`, drag over a link and copy it. Verify the pasted text in a separate application with clipboard access enabled.
-4. **Verify distribution.** Install each staged platform package with its matching launcher. After publishing the platform packages, test the launcher from a clean directory before promoting it. Check both browser startup and `tui`.
+4. **Verify distribution.** Install each staged platform package with its matching launcher. After publishing the platform packages, test the launcher from a clean directory before promoting it. Check both browser startup and `tui`. Install the plugin on a Pi from its folder, from npm or with **Add plugin**, and open a library of `fixtures/` and one of 2,000 notes.
 
 ## Features
 
