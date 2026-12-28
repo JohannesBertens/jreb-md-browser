@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jreb.md-explorer",
+	"version": "0.1.0",
+	"title": "Markdown libraries",
+	"description": "Markdown libraries: read a folder of notes with wiki links, backlinks and a link graph, and let agents search it."
+}
