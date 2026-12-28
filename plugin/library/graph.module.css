@@ -1,0 +1,190 @@
+/*
+ * The link graph (`graph.tsx`): its controls (the scope, the filter, the zoom), the plot (an SVG the person zooms by wheel
+ * and buttons and pans by drag, its nodes and edges drawn by SVG attributes), and the list of notes beside it. Elanor's
+ * tokens only; the plot takes touches for panning, so it never scrolls the page.
+ */
+
+/* The graph fills the body: controls, then the plot beside the list. */
+.graph {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The controls in a row: the scope, the filter, the zoom at the end. */
+.controls {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.filter {
+	flex: 1 1 8rem;
+	min-inline-size: 6rem;
+}
+
+.controls > * {
+	min-inline-size: 0;
+}
+
+.zoom {
+	display: flex;
+	flex: none;
+	gap: 0;
+}
+
+/* The plot and the list beside it. */
+.columns {
+	display: flex;
+	flex: 1 1 auto;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The plot's column: the plot, a line under it saying how much is not shown. */
+.plotColumn {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The plot: the SVG fills the column; a touch pans, so the page does not scroll under a finger. */
+/* The plot fills its column; where no height is given (a test's page without the chrome's frame) it keeps a room of its own. */
+.plot {
+	flex: 1 1 auto;
+	min-block-size: 16rem;
+	inline-size: 100%;
+	block-size: 100%;
+	touch-action: none;
+	cursor: grab;
+}
+
+.plot[data-jreb-panning] {
+	cursor: grabbing;
+}
+
+/* Edges as hairlines whatever the zoom. */
+.edge {
+	fill: none;
+	stroke: var(--semantic-color-border-secondary);
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}
+
+/* A node: a disc by its degree, its name under it; the note asked about selected. */
+.node circle {
+	fill: var(--semantic-color-background-fill-secondary);
+	stroke: var(--semantic-color-border-primary);
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+	cursor: pointer;
+}
+
+.node text {
+	fill: var(--semantic-color-text-primary);
+	font-family: var(--semantic-font-family-ui);
+	text-anchor: middle;
+	pointer-events: none;
+}
+
+.node[data-current] circle {
+	fill: var(--semantic-color-background-fill-selected);
+	stroke: var(--semantic-color-focus-ring);
+	stroke-width: 2;
+}
+
+.node[data-current] text {
+	font-weight: var(--semantic-typography-ui-secondary-font-weight);
+	fill: var(--semantic-color-text-primary);
+}
+
+.node[data-relation="in"] circle {
+	stroke: var(--semantic-color-border-information);
+}
+
+.node[data-relation="out"] circle {
+	stroke: var(--semantic-color-border-positive);
+}
+
+@media (hover: hover) {
+	.node:hover circle {
+		fill: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.node:focus-visible circle {
+	stroke: var(--semantic-color-focus-ring);
+	stroke-width: 2;
+}
+
+/* What the plot says of itself: how many links are hidden or notes unread. */
+.plotNote {
+	flex: none;
+	margin: 0;
+	padding-block: 0 var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* The list beside the plot: the notes by name and degree, each a link to its page; the current one marked. */
+.list {
+	flex: 0 0 16rem;
+	min-block-size: 0;
+	min-inline-size: 10rem;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-small) 0;
+	overflow-y: auto;
+	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	list-style: none;
+}
+
+.listItem {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-inline-size: 0;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+}
+
+.listItem a {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.listItem[data-current] a {
+	font-weight: var(--semantic-typography-ui-secondary-font-weight);
+}
+
+.listDegree {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* On a phone the list goes under the plot, half of the room. */
+@media (width < 48rem) {
+	.columns {
+		flex-direction: column;
+	}
+
+	.plotColumn {
+		flex: 1 1 60%;
+	}
+
+	.list {
+		flex: 1 1 40%;
+		border-inline-start: 0;
+		border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	}
+}
