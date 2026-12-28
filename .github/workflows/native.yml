@@ -104,7 +104,7 @@ jobs:
   release:
     name: release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: native
+    needs: [native, wasm]
     runs-on: ubuntu-24.04
     permissions:
       contents: write # Publish archives and update the Homebrew formula.
@@ -112,13 +112,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: md-explorer-*
           path: packages
+      - name: Vendor the wasm job's module into the plugin
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: md-wasm
+          path: plugin/vendor
       - name: Assemble archives and Homebrew formula
         run: |
           bash packaging/release.sh "$GITHUB_REF_NAME"
+          bash packaging/plugin.sh
           mkdir -p Formula
           bash packaging/formula.sh > Formula/md-explorer.rb
           ruby -c Formula/md-explorer.rb
@@ -126,8 +135,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          plugin=$(node -p 'require("./plugin/package.json").name')
+          plugin_version=$(node -p 'require("./plugin/package.json").version')
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "md-explorer $GITHUB_REF_NAME" \
-            --generate-notes --notes "Download the .tar.gz or .zip for your platform and verify it against SHA256SUMS. The standalone reader requires neither Cargo nor Node.js. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#getting-started)." release/*
+            --generate-notes --notes "Download the .tar.gz or .zip for your platform and verify it against SHA256SUMS. The standalone reader requires neither Cargo nor Node.js. See the [installation guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#getting-started). The Pi Roam plugin is $plugin-$plugin_version.tgz, also on npm as $plugin: see its [README](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/plugin/README.md)." release/*
       - name: Update the Homebrew tap on main
         env:
           GH_TOKEN: ${{ github.token }}
