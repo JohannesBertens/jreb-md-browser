@@ -130,6 +130,19 @@ impl SnapshotSource {
         }
         out
     }
+    /// The byte length a listing gave `file`.
+    pub fn len(&self, file: &str) -> Option<u64> {
+        self.lock().entry(file).map(|e| e.len)
+    }
+    /// How many of the cataloged notes have their text.
+    pub fn held(&self) -> usize {
+        let state = self.lock();
+        state
+            .order
+            .iter()
+            .filter(|file| state.texts.contains_key(*file))
+            .count()
+    }
     /// Whether notes lack text beyond the budget the source was given.
     pub fn partial(&self) -> bool {
         self.needed(self.budget).len() < self.needed(usize::MAX).len()

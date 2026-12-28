@@ -16,6 +16,8 @@ use std::{
 #[derive(Default, Debug)]
 pub struct Catalog {
     pub files: Vec<String>,
+    /// The cataloged attachments (images and the like) in scan order.
+    pub media: Vec<String>,
     pub revision: u64,
     pub initial: Option<String>,
     pub(crate) names: Names,
@@ -129,6 +131,8 @@ impl Workspace {
                     EntryKind::File if is_note(&path) || media(&path).is_some() => {
                         if is_note(&path) {
                             out.files.push(path.clone())
+                        } else {
+                            out.media.push(path.clone())
                         }
                         out.names.add(&path);
                         out.stamps.insert(path, entry.stamp());

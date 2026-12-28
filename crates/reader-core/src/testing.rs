@@ -2,17 +2,18 @@
 use crate::{Catalog, Entry, EntryKind, Opened, SnapshotSource, Source, split, unsupported};
 use std::{
     io,
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 #[doc(hidden)]
-pub struct MemSource(SnapshotSource);
+pub struct MemSource(Arc<SnapshotSource>);
 
 #[doc(hidden)]
 impl MemSource {
     /// A source holding `files` as `(path, text)`, all of it within the budget.
     pub fn new(files: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>) -> Self {
-        let source = SnapshotSource::new(usize::MAX);
+        let source = Arc::new(SnapshotSource::new(usize::MAX));
         let files: Vec<(String, String)> = files
             .into_iter()
             .map(|(path, text)| (path.into(), text.into()))
@@ -20,6 +21,10 @@ impl MemSource {
         source.load(entries(&files));
         source.put_texts(files);
         Self(source)
+    }
+    /// The snapshot every load and text goes through.
+    pub fn snapshot(&self) -> Arc<SnapshotSource> {
+        Arc::clone(&self.0)
     }
     pub fn load(&self, entries: impl IntoIterator<Item = (String, Entry)>) {
         self.0.load(entries)
@@ -95,7 +100,6 @@ impl Source for MemSource {
 mod tests {
     use super::*;
     use crate::Workspace;
-    use std::sync::Arc;
 
     #[test]
     fn saves_land_in_memory_and_move_the_revision() {

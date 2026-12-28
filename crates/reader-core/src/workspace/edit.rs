@@ -6,7 +6,7 @@ pub const EDIT_LIMIT: usize = 1024 * 1024;
 pub struct Draft {
     pub text: String,
     pub tag: String,
-    crlf: bool,
+    pub crlf: bool,
 }
 
 fn validate(text: &str) -> io::Result<()> {
@@ -82,21 +82,22 @@ impl Workspace {
         })
     }
 
-    pub fn save(&self, file: &str, tag: &str, text: &str) -> io::Result<()> {
-        let _guard = self.writer.lock().unwrap();
-        let check = || {
-            let draft = self.draft(file)?;
-            if draft.tag != tag {
-                return Err(io::Error::new(
-                    ErrorKind::AlreadyExists,
-                    "File changed on disk",
-                ));
-            }
-            Ok(draft)
-        };
-        let original = check()?;
+    /// The checks a save runs before writing: the draft's tag still matches, the text is LF-only, valid and
+    /// parses. `Unsupported` where the source cannot tell whether the file is read-only.
+    pub fn check_save(&self, file: &str, tag: &str, text: &str) -> io::Result<()> {
+        self.checked_bytes(file, tag, text).map(|_| ())
+    }
+    // `None` when the text equals the file; otherwise the bytes with the file's line endings.
+    fn checked_bytes(&self, file: &str, tag: &str, text: &str) -> io::Result<Option<Vec<u8>>> {
+        let original = self.draft(file)?;
+        if original.tag != tag {
+            return Err(io::Error::new(
+                ErrorKind::AlreadyExists,
+                "File changed on disk",
+            ));
+        }
         if original.text == text {
-            return Ok(());
+            return Ok(None);
         }
         if text.contains('\r') {
             return Err(io::Error::new(ErrorKind::InvalidData, "Use LF in drafts"));
@@ -108,8 +109,24 @@ impl Workspace {
             text.to_owned()
         };
         validate(&bytes)?;
-        self.source
-            .save_atomic(file, bytes.as_bytes(), &mut || check().map(|_| ()))?;
+        Ok(Some(bytes.into_bytes()))
+    }
+
+    pub fn save(&self, file: &str, tag: &str, text: &str) -> io::Result<()> {
+        let _guard = self.writer.lock().unwrap();
+        let Some(bytes) = self.checked_bytes(file, tag, text)? else {
+            return Ok(());
+        };
+        let check = || {
+            if self.draft(file)?.tag != tag {
+                return Err(io::Error::new(
+                    ErrorKind::AlreadyExists,
+                    "File changed on disk",
+                ));
+            }
+            Ok(())
+        };
+        self.source.save_atomic(file, &bytes, &mut || check())?;
         self.saves.fetch_add(1, Ordering::Release);
         Ok(())
     }
