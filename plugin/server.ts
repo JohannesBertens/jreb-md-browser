@@ -49,7 +49,6 @@ import { messages } from "./messages.ts";
 import {
 	type CatalogAnswer,
 	type CheckAnswer,
-	mimeOf,
 	type Placed,
 	placedOf,
 	Readers,
@@ -113,9 +112,10 @@ export default defineFacet((host) => {
 				resolve: ({ file, raw }, ctx) => ask("resolve", { file, raw }, ctx),
 				asset: async ({ path }, ctx) => {
 					const catalog = await ask<CatalogAnswer>("catalog", {}, ctx);
-					const mime = mimeOf(path);
-					// Only what the core cataloged is the library's to serve: a file beside the notes that is no picture is not.
-					if (mime === undefined || !catalog.media.includes(path)) throw invalidAsset(path);
+					// Only what the core cataloged is the library's to serve, with the type the core gives it: a file
+					// beside the notes that is no attachment is not.
+					const found = catalog.media.find((one) => one.file === path);
+					if (found === undefined) throw invalidAsset(path);
 					// The page sets no cookie (a reader is signed in by a token its link carries), so a picture loads by an address
 					// signed for the reader's sign-in, as Files' downloads and the HTML widgets' frames do.
 					const { principal } = ctx;
@@ -127,7 +127,7 @@ export default defineFacet((host) => {
 						{ signIn: principal.signIn, path: assetPath(workspace, thing, path), lasts: "hour" },
 						ctx,
 					);
-					return { url, mime };
+					return { url, mime: found.mime };
 				},
 				refresh: async (_args, ctx) => {
 					await checkReach(things, keep.value, workspace, where(), caller, ctx);
@@ -139,6 +139,9 @@ export default defineFacet((host) => {
 				save: async ({ file, tag, text }, ctx) => {
 					const place = where();
 					await checkReach(things, keep.value, workspace, place, caller, ctx);
+					// Listed anew first, so a change on disk since the draft is one the core sees (the note's text is
+					// asked for again, and the tag no longer names the file): the save is refused, writing nothing.
+					await readers.refresh(workspace, ctx);
 					const check = await readers.call<CheckAnswer>(workspace, "check_save", { file, tag, text }, ctx);
 					// The core's refusal is an answer with its reason: the person's to read.
 					if (!check.ok) {
@@ -148,9 +151,7 @@ export default defineFacet((host) => {
 					}
 					const at = await reachedMachine(things, keep.value, workspace, place.machine, ctx);
 					await writeText(at, place.folder, file, text, ctx);
-					// The core holds the saved text now, and lists the folder anew so the note's stamp is the disk's: a save
-					// over a draft taken before this one is refused.
-					await readers.call(workspace, "texts", { files: [{ file, text }] }, ctx);
+					// Listed anew again: the core reads the saved note from the disk, the truth of it.
 					await readers.refresh(workspace, ctx);
 					return { saved: true };
 				},

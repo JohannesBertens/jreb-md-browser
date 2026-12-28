@@ -214,12 +214,16 @@ type Entry = {
 	readonly modified?: number;
 };
 
+/** An attachment the core catalogs, with its type from the core's own table. */
+export type Attachment = { readonly file: string; readonly mime: string };
+
 /** What the core's `load` answers. */
 type LoadAnswer = {
 	revision: number;
 	files: string[];
-	media: string[];
+	media: Attachment[];
 	initial: string | null;
+	/** The notes whose text the core lacks: new ones, and ones whose listing entry changed since their text was given. */
 	need: string[];
 	needBytes: number;
 	partial: boolean;
@@ -229,7 +233,7 @@ type LoadAnswer = {
 export type CatalogAnswer = {
 	revision: number;
 	files: string[];
-	media: string[];
+	media: Attachment[];
 	initial: string | null;
 	partial: boolean;
 	missing: string[];
@@ -238,8 +242,8 @@ export type CatalogAnswer = {
 /** What the core's `check_save` answers. */
 export type CheckAnswer = { ok: true } | { ok: false; reason: string };
 
-/** A file of a listing by path: its size and modification time as listed. */
-type Listed = ReadonlyMap<string, { readonly len: number; readonly modified: number | undefined }>;
+/** A listing's files by path, with their size: what the budget and the note limit are checked against. */
+type Sizes = ReadonlyMap<string, number>;
 
 /**
  * Lists `folder` on `env`: every entry below it, depth first, going into no hidden or `node_modules` folder (the core
@@ -294,64 +298,43 @@ function pathOf(entry: { readonly dir: string; readonly name: string }): string 
 	return entry.dir === "" ? entry.name : `${entry.dir}/${entry.name}`;
 }
 
-/** The files of a listing by path. */
-function listedOf(entries: readonly Entry[]): Listed {
-	const out = new Map<string, { len: number; modified: number | undefined }>();
+/** The sizes of a listing's files by path. */
+function sizesOf(entries: readonly Entry[]): Sizes {
+	const out = new Map<string, number>();
 	for (const entry of entries) {
-		if (entry.kind === "file") out.set(pathOf(entry), { len: entry.len, modified: entry.modified });
+		if (entry.kind === "file") out.set(pathOf(entry), entry.len);
 	}
 	return out;
 }
 
-/**
- * The files of `entries` whose size or modification time differs from `listed`: their held text is stale. A file new to
- * the listing is not among them: the core asks for it (`load`'s `need`).
- */
-function changedSince(listed: Listed | undefined, entries: readonly Entry[]): Set<string> {
-	const out = new Set<string>();
-	if (listed === undefined) return out;
-	for (const entry of entries) {
-		if (entry.kind !== "file") continue;
-		const before = listed.get(pathOf(entry));
-		if (before !== undefined && (before.len !== entry.len || before.modified !== entry.modified))
-			out.add(pathOf(entry));
-	}
-	return out;
-}
-
-/** What reading a batch of notes yielded: their texts, the ones failed (not to be asked for again until they change), and the ones left unread for the budget. */
+/** What reading a batch of notes yielded: their texts, and the ones failed (not to be asked for again until they change). */
 type Read = {
 	readonly files: { readonly file: string; readonly text: string }[];
 	readonly failed: string[];
-	readonly unread: string[];
 };
 
 /**
  * Reads the notes `files` (paths relative to `folder`) on `env`, `CONCURRENCY` at once and in order: one past
  * `NOTE_MAX` (`sizes` says, else its read length), unreadable or not UTF-8 is failed; one whose bytes would pass
- * `budget` is left unread.
+ * `budget` is left for the core to ask for again (`need`), by its page.
  */
 async function readTexts(
 	env: ExecutionEnv,
 	folder: FolderPath,
 	files: readonly string[],
-	sizes: Listed,
+	sizes: Sizes,
 	budget: number,
 	ctx: Context,
 ): Promise<Read> {
 	const texts: { file: string; text: string }[] = [];
 	const failed: string[] = [];
-	const unread: string[] = [];
 	let used = 0;
 	let next = 0;
 	await inParallel(async () => {
 		for (let at = next++; at < files.length; at = next++) {
 			const file = files[at];
-			const size = sizes.get(file)?.len ?? 0;
-			if (used + size > budget) {
-				unread.push(file);
-				continue;
-			}
+			const size = sizes.get(file) ?? 0;
+			if (used + size > budget) continue;
 			if (size > NOTE_MAX) {
 				failed.push(file);
 				continue;
@@ -371,26 +354,7 @@ async function readTexts(
 			used += read.value.byteLength;
 		}
 	});
-	return { files: texts, failed, unread };
-}
-
-/** A picture's type by its extension, as the core catalogs media (`resolve.rs`'s `media`): the one table the ABI does not hand over. */
-const MEDIA: Readonly<Record<string, string>> = {
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	gif: "image/gif",
-	webp: "image/webp",
-	avif: "image/avif",
-	svg: "image/svg+xml",
-	bmp: "image/bmp",
-	ico: "image/x-icon",
-};
-
-/** The type of the picture `path` names, or `undefined` for a name the core does not catalog as media. */
-export function mimeOf(path: string): string | undefined {
-	const dot = path.lastIndexOf(".");
-	return MEDIA[(dot < 0 ? "" : path.slice(dot + 1)).toLowerCase()];
+	return { files: texts, failed };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -446,10 +410,9 @@ export function readersOf(ref: Reference<typeof Readers>): ReadersApi {
 	};
 }
 
-/** A library's reader as its readers object holds it, with what it listed last, when it loaded, and the load under way. */
+/** A library's reader as its readers object holds it, with when it loaded and the load under way. */
 class Held {
 	reader: Reader;
-	listed: Listed | undefined;
 	loadedAt = 0;
 	/** The load callers of the moment share, so two asks of a stale reader list the folder once. */
 	loading: Promise<ReadersState> | undefined;
@@ -467,14 +430,13 @@ class Held {
 	renew(engine: Engine): void {
 		this.drop();
 		this.reader = engine.open();
-		this.listed = undefined;
 		this.loadedAt = 0;
 		this.loading = undefined;
 	}
 
-	/** Whether the last listing is younger than `FRESH_MS`. */
+	/** Whether it loaded, and the last listing is younger than `FRESH_MS`. */
 	get fresh(): boolean {
-		return this.listed !== undefined && Date.now() - this.loadedAt < FRESH_MS;
+		return this.loadedAt > 0 && Date.now() - this.loadedAt < FRESH_MS;
 	}
 }
 
@@ -592,7 +554,8 @@ async function call(deps: Deps, method: string, args: unknown, ctx: Ctx<PiRoamPr
 			});
 		}
 		if (error.kind === "need_text" && "file" in object && typeof object.file === "string") {
-			// A note beyond the budget, asked for by its page: read it alone, then ask again.
+			// A note the core lacks the text of (beyond the budget, or changed since the listing), asked for by its
+			// page or a save: read it alone, then ask again.
 			await supply(deps, object.file, ctx);
 			try {
 				return deps.held.reader.call(method, object);
@@ -615,32 +578,29 @@ async function reload(deps: Deps, ctx: Ctx<PiRoamPrincipal>): Promise<ReadersSta
 	return deps.held.loading;
 }
 
-/** Lists the folder, loads the listing into the core, reads what is new or changed, and tells the state. */
+/**
+ * Lists the folder, loads the listing into the core (which asks in `need` for every note whose text it lacks: a new
+ * one, or one whose listing entry changed), reads those within the budget, and tells the state. The rest a page
+ * loads one by one (`need_text`).
+ */
 async function load(deps: Deps, ctx: Ctx<PiRoamPrincipal>): Promise<ReadersState> {
 	const at = await reached(deps, ctx);
 	const entries = await listLibrary(at.env, deps.folder, ctx);
-	const changed = changedSince(deps.held.listed, entries);
 	const loaded = deps.held.reader.call<LoadAnswer>("load", {
 		entries,
 		folder: lastName(deps.folder),
 		writable: true,
 	});
-	const sizes = listedOf(entries);
-	// What changed is read first: its old text would be served otherwise; then what is new, as the core asks for it.
-	const wanted = [...changed, ...loaded.need.filter((file) => !changed.has(file))];
-	const read = await readTexts(at.env, deps.folder, wanted, sizes, BUDGET, ctx);
-	// A changed file past the budget fails rather than serves its old text; a new one is asked for by its page.
-	const failed = [...read.failed, ...read.unread.filter((file) => changed.has(file))];
-	deps.held.reader.call("texts", { files: read.files, failed });
+	const read = await readTexts(at.env, deps.folder, loaded.need, sizesOf(entries), BUDGET, ctx);
+	deps.held.reader.call("texts", { files: read.files, failed: read.failed });
 	const catalog = deps.held.reader.call<CatalogAnswer>("catalog", {});
-	deps.held.listed = sizes;
 	deps.held.loadedAt = Date.now();
 	const state = stateOf(catalog);
 	deps.status.set(state);
 	return state;
 }
 
-/** Reads the note `file` alone and hands the core its text. */
+/** Reads the note `file` alone (past the budget, asked for by its page or a save) and hands the core its text. */
 async function supply(deps: Deps, file: string, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	const at = await reached(deps, ctx);
 	const read = await readTexts(at.env, deps.folder, [file], new Map(), Number.MAX_SAFE_INTEGER, ctx);

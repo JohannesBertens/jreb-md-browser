@@ -83,9 +83,10 @@ fn notes() -> Vec<(String, String)> {
 }
 
 // The fixture as a host lists and reads it: directory entries, file entries with byte lengths, then the texts.
+// One attachment stands in for the fixture's images, which it has none of.
 fn entries() -> Value {
     let files = notes();
-    let mut list = vec![];
+    let mut list = vec![json!({ "dir": "", "name": "pic.png", "kind": "file", "len": 3 })];
     let mut dirs = std::collections::BTreeSet::new();
     for (path, text) in &files {
         let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
@@ -121,7 +122,10 @@ fn load_catalog_files_graph_search_resolve() {
     );
     assert_eq!(loaded["files"], expected["files"]);
     assert_eq!(loaded["initial"], expected["initial"]);
-    assert_eq!(loaded["media"], json!([]));
+    assert_eq!(
+        loaded["media"],
+        json!([{ "file": "pic.png", "mime": "image/png" }])
+    );
     assert_eq!(
         loaded["need"].as_array().unwrap().len(),
         3,
@@ -131,6 +135,10 @@ fn load_catalog_files_graph_search_resolve() {
     assert_eq!(loaded["needBytes"], total);
     assert!(loaded["partial"] == false || loaded["needBytes"] == total);
     let catalog = h.call("catalog", json!({}));
+    assert_eq!(
+        catalog["media"], loaded["media"],
+        "the media table comes from the core"
+    );
     assert_eq!(catalog["revision"], 2);
     assert_eq!(catalog["missing"], json!([]));
     assert_eq!(catalog["partial"], false);
@@ -213,6 +221,47 @@ fn load_catalog_files_graph_search_resolve() {
         json!({ "kind": "Missing" })
     );
     assert_eq!(h.call("version", json!({}))["abi"], 1);
+}
+
+#[test]
+fn a_reloaded_change_asks_for_the_text_again() {
+    let h = Handle::open();
+    let note = |len: u64| json!({ "dir": "", "name": "README.md", "kind": "file", "len": len, "modified": 1 });
+    h.load(json!({ "entries": [note(7)] }));
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Title" }] }),
+    );
+    assert_eq!(
+        h.call("document", json!({ "file": "README.md" }))["source"],
+        "# Title"
+    );
+    // A new listing: the same note with a new length. The held text is stale.
+    let moved = h.load(json!({ "entries": [note(11)] }));
+    assert_eq!(moved["revision"], 3);
+    assert_eq!(moved["need"], json!(["README.md"]));
+    assert_eq!(moved["needBytes"], 11);
+    assert_eq!(
+        h.call("document", json!({ "file": "README.md" }))["error"]["kind"],
+        "need_text"
+    );
+    assert_eq!(
+        h.call("catalog", json!({}))["missing"],
+        json!(["README.md"])
+    );
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
+    );
+    let doc = h.call("document", json!({ "file": "README.md" }));
+    assert_eq!(doc["source"], "# Elsewhere");
+    assert_eq!(doc["revision"], 3);
+    // An identical listing keeps everything.
+    assert_eq!(h.load(json!({ "entries": [note(11)] }))["revision"], 3);
+    assert_eq!(
+        h.call("document", json!({ "file": "README.md" }))["source"],
+        "# Elsewhere"
+    );
 }
 
 #[test]
@@ -470,16 +519,25 @@ fn a_host_declares_the_snapshot_writable() {
         )["reason"],
         "Unsupported size or control characters"
     );
-    // The held text changed and the host re-listed the new length: the tag no longer matches.
-    h.call(
-        "texts",
-        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
-    );
+    // The file changed on the machine and the host re-lists its new length: the held text is stale, so the
+    // host re-reads it first, and then the draft's tag no longer matches.
     let moved = h.load(json!({
         "entries": [{ "dir": "", "name": "README.md", "kind": "file", "len": 11 }],
         "writable": true
     }));
     assert_eq!(moved["revision"], 3);
+    assert_eq!(moved["need"], json!(["README.md"]));
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# Draft" })
+        )["error"]["kind"],
+        "need_text"
+    );
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
+    );
     assert_eq!(
         h.call(
             "check_save",

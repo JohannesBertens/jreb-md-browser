@@ -76,6 +76,8 @@ const listing = {
       const parts = dir.split('/')
       return { dir: parts.slice(0, -1).join('/'), name: parts.at(-1), kind: 'dir', len: 0 }
     }),
+    // One attachment stands in for the fixture's images, which it has none of.
+    { dir: '', name: 'pic.png', kind: 'file', len: 3 },
   ],
 }
 const texts = () => ({ files: notes.map((f) => ({ file: f.file, text: f.text })) })
@@ -113,6 +115,7 @@ const catalog = call(h, 'catalog', {})
 check('files', JSON.stringify(catalog.files) === JSON.stringify(expected.files), JSON.stringify(catalog.files))
 check('initial', catalog.initial === expected.initial, JSON.stringify(catalog.initial))
 check('missing', Array.isArray(catalog.missing) && catalog.missing.length === 0 && catalog.partial === false, JSON.stringify(catalog))
+check('media', JSON.stringify(catalog.media) === JSON.stringify([{ file: 'pic.png', mime: 'image/png' }]) && JSON.stringify(loaded.media) === JSON.stringify(catalog.media), JSON.stringify(catalog.media))
 
 const page = call(h, 'document', { file: expected.target })
 check('headings', JSON.stringify(page.outline?.map((x) => x.id)) === JSON.stringify(expected.headings), JSON.stringify(page.outline))
