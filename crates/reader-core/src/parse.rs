@@ -344,7 +344,8 @@ pub(crate) fn parse(source: &str) -> io::Result<(Node, Vec<Heading>)> {
         | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_WIKILINKS;
+        | Options::ENABLE_WIKILINKS
+        | Options::ENABLE_MATH;
     for (event, range) in Parser::new_ext(&source[offset..], opts).into_offset_iter() {
         let span = range.start + offset..range.end + offset;
         if b.stack.len() > 128 {
@@ -413,6 +414,8 @@ pub(crate) fn parse(source: &str) -> io::Result<(Node, Vec<Heading>)> {
             }
             Event::Text(s) => Kind::Text(s.into_string()),
             Event::Code(s) => Kind::Code(s.into_string()),
+            Event::InlineMath(s) => Kind::Math(false, s.into_string()),
+            Event::DisplayMath(s) => Kind::Math(true, s.into_string()),
             Event::SoftBreak => Kind::Break(false),
             Event::HardBreak => Kind::Break(true),
             Event::Rule => Kind::Rule,
@@ -423,7 +426,6 @@ pub(crate) fn parse(source: &str) -> io::Result<(Node, Vec<Heading>)> {
                 *count += 1;
                 Kind::FootRef(label.into_string(), *number, *count)
             }
-            _ => continue,
         };
         b.add(Node::new(kind, span))
     }

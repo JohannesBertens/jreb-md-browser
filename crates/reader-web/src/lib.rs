@@ -1,5 +1,4 @@
 mod edit;
-mod render;
 use axum::{
     Router,
     body::Body,
@@ -7,8 +6,7 @@ use axum::{
     http::{HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response, Sse, sse::Event},
 };
-use reader_core::{ReadingPosition, Workspace, decode, encode, is_note};
-use render::render;
+use reader_core::{ReadingPosition, Workspace, decode, encode, is_note, render::render};
 use serde_json::{Value, json};
 use std::{collections::HashMap, io, net::TcpListener, sync::Arc};
 use tokio::{

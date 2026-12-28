@@ -501,6 +501,11 @@ impl Builder<'_> {
         match &n.kind {
             Root | Description | Head | Row | Cell | Item => self.children(n, style),
             Text(text) => self.words(text, style, p),
+            // No formula drawing: the TeX as the source wrote it.
+            Math(..) => {
+                let text = n.text();
+                self.words(&text, style, p)
+            }
             Break(false) => self.words(" ", style, p),
             Break(true) => self.row(p),
             Heading(level, id) => {

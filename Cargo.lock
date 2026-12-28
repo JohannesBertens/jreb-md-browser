@@ -1714,7 +1714,6 @@ dependencies = [
  "if-addrs",
  "reader-core",
  "serde_json",
- "tempfile",
  "tokio",
  "tokio-util",
 ]

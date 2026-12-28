@@ -58,6 +58,10 @@ impl Projection {
         }
         match &n.kind {
             Text(s) | Code(s) => self.push(s, r.clone()),
+            Math(..) => {
+                let text = n.text();
+                self.push(&text, r.clone())
+            }
             Break(false) => self.push(" ", r.clone()),
             Ref(link) if !link.image && !matches!(link.dest, Destination::External(_)) => {
                 self.links

@@ -1,4 +1,6 @@
-use reader_core::{Align, Destination, Document, Kind::*, Node, Reference, encode};
+//! The document as the HTML the web reader shows: every reference resolved against the catalog, a search hit
+//! marked, and the TeX of a formula as text.
+use crate::{Align, Destination, Document, Kind::*, Node, Reference, encode};
 use std::{fmt::Write, ops::Range};
 type Hit = Option<Range<usize>>;
 
@@ -157,6 +159,8 @@ fn html(n: &Node, hit: &Hit) -> String {
             },
             children()
         ),
+        // Until the readers draw formulas, the TeX stands there as the source wrote it.
+        Math(..) => marked(&n.text(), n, hit),
         Table(a) => table(n, a, hit),
         Definition => wrap("dl"),
         Term => block("dt"),
@@ -249,10 +253,10 @@ pub fn render(doc: &Document, hit: Hit) -> String {
     }
     out
 }
-#[cfg(test)]
+#[cfg(all(test, feature = "native"))]
 mod tests {
     use super::*;
-    use reader_core::Workspace;
+    use crate::Workspace;
     use std::fs;
 
     #[test]
@@ -310,5 +314,16 @@ mod tests {
         let html = parse("First[^b] then[^a] again[^b].\n\n[^a]: alpha\n\n[^b]: beta");
         assert!(html.find("beta").unwrap() < html.find("alpha").unwrap());
         assert!(html.contains("footnote-ref-b-2"));
+        let html = parse("Inline $a+b$ and:\n\n$$\n\\int_0^1 x\\,dx\n$$\n\n`$c$` and \\$d");
+        assert!(
+            html.contains("<p data-source=\"0\">Inline $a+b$ and:</p>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<p data-source=\"19\">$$\n\\int_0^1 x\\,dx\n$$</p>"),
+            "{html}"
+        );
+        assert!(html.contains("<code>$c$</code>"), "{html}");
+        assert!(html.contains("$d"), "{html}");
     }
 }

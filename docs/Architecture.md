@@ -21,8 +21,8 @@ flowchart TD
 | Crate | Responsibilities | Main files under `crates/<crate>/src` |
 | --- | --- | --- |
 | `md-explorer` | Select a mode, open the workspace, start the chosen reader and connect browser handoff | `main.rs` |
-| `reader-core` | File access behind the `Source` trait (the local folder, or entries and texts a host feeds it), catalog, Markdown syntax, link targets, outline, search and backlinks | `workspace.rs`, `source.rs`, `native.rs`, `snapshot.rs`, `parse.rs`, `document.rs`, `resolve.rs`, `index.rs` |
-| `reader-web` | HTTP routes, HTML generation and embedded browser assets | `lib.rs`, `render.rs` |
+| `reader-core` | File access behind the `Source` trait (the local folder, or entries and texts a host feeds it), catalog, Markdown syntax, link targets, outline, HTML rendering, search and backlinks | `workspace.rs`, `source.rs`, `native.rs`, `snapshot.rs`, `parse.rs`, `document.rs`, `render.rs`, `resolve.rs`, `index.rs` |
+| `reader-web` | HTTP routes and embedded browser assets | `lib.rs` |
 | `reader-tui` | Terminal lifecycle, background work, layout, navigation, selection and media | `lib.rs`, `worker.rs`, `app.rs`, `layout.rs`, `selection.rs`, `diagram.rs`, `media.rs` |
 
 The default Cargo feature `web` includes both adapters. The full command defaults to the TUI when both standard input and output are terminals. Redirected streams, `--lan` or `--no-open` select web mode unless a mode is explicit. With `--no-default-features`, the executable starts in the terminal and excludes the web adapter and browser assets. Both builds accept `tui`. Only web mode accepts `--lan`. The full build also supports `tui --no-open` for manual pairing. Both builds accept `--edit` locally.
@@ -34,7 +34,7 @@ The executable owns an `Arc<Workspace>`. In the full build it connects the two r
 ### From disk to a document
 
 1. `Workspace::open` opens the folder through a `Source` (the local filesystem, or a snapshot a host feeds entries and texts) and catalogs Markdown paths under the chosen root. Hidden paths, symbolic links and `node_modules` are skipped. A root README takes priority. The catalog records the initial file, sorted paths, file stamps and revision.
-2. `Workspace::read` reads a document against a catalog snapshot. The parser converts pulldown-cmark events into typed nodes with source byte ranges. It handles front matter, callouts, wiki references, bare URLs, HTML conversion and heading IDs. Markdown files over 32 MiB and nesting beyond 128 levels are rejected. The syntax cache holds up to 32 files of at most 256 KiB each.
+2. `Workspace::read` reads a document against a catalog snapshot. The parser converts pulldown-cmark events into typed nodes with source byte ranges. It handles front matter, callouts, wiki references, bare URLs, HTML conversion, heading IDs and `$` math (shown as the TeX as written). Markdown files over 32 MiB and nesting beyond 128 levels are rejected. The syntax cache holds up to 32 files of at most 256 KiB each.
 3. The resolver turns references into local destinations, external URLs, choices or unresolved targets. For example, `[[guides/Deployment#Rollback|Undo a release]]` supplies a label and a section target. Duplicate headings receive distinct IDs. URL escaping belongs to the web adapter and cell positions belong to the terminal.
 4. Both adapters use `Workspace::asset` for local images. The browser receives image bytes over HTTP. The terminal decodes a bounded preview.
 
@@ -93,7 +93,7 @@ At startup `graphics.rs` probes terminal capabilities before keyboard polling be
 
 ## Testing and distribution
 
-Run the [development checks](../README.md#development) after changing the shared library. The [fixture folder](../fixtures/README.md) exercises duplicate headings, links, search ranges, properties and diagrams. Playwright checks the native browser. HTTP tests cover both API versions. The pseudo-terminal tests exercise both builds, including navigation, selection, clipboard output, resizing and shutdown.
+Run the [development checks](../README.md#development) after changing the shared library. The [fixture folder](../fixtures/README.md) exercises duplicate headings, links, search ranges, properties, diagrams and a formula. Playwright checks the native browser. HTTP tests cover both API versions. The pseudo-terminal tests exercise both builds, including navigation, selection, clipboard output, resizing and shutdown.
 
 On a local Linux x64 release build, 20 synthetic documents took 69 ms to open through the first page response and 3 ms for the first search. For 2,000 files the corresponding times were 99 ms and 66 ms. Repeat search took 16 ms and server RSS after indexing was 18 MiB for the larger set. These are single runs. Reproduce with `node tests/benchmark.mjs 2000` on Linux.
 

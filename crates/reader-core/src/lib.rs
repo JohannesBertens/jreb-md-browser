@@ -7,6 +7,7 @@ mod native;
 #[cfg(feature = "native")]
 pub use native::CapSource;
 mod parse;
+pub mod render;
 mod resolve;
 mod snapshot;
 pub use snapshot::SnapshotSource;

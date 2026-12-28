@@ -43,6 +43,8 @@ pub enum Kind {
         title: String,
         open: Option<bool>,
     },
+    /// A formula: `display` math stands alone; the text is the TeX between its delimiters.
+    Math(bool, String),
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Align {
@@ -98,6 +100,9 @@ impl Node {
     pub fn text(&self) -> String {
         match &self.kind {
             Kind::Text(s) | Kind::Code(s) => s.clone(),
+            // Readers that draw no formula show the TeX as the source wrote it.
+            Kind::Math(display, tex) if *display => format!("$${tex}$$"),
+            Kind::Math(_, tex) => format!("${tex}$"),
             Kind::Break(_) => " ".into(),
             _ => self.children.iter().map(Node::text).collect(),
         }

@@ -1,6 +1,6 @@
 {
   "initial":"README.md",
-  "files":["notes/Guide.md","README.md"],
+  "files":["math.md","notes/Guide.md","README.md"],
   "target":"notes/Guide.md",
   "headings":["guide","setup","setup-1"],
   "query":"a special phrase"
