@@ -251,7 +251,8 @@ impl Workspace {
     }
 }
 
-#[cfg(test)]
+// These change files on disk; the memory source has its own tests in snapshot.rs.
+#[cfg(all(test, feature = "native"))]
 mod tests {
     use super::*;
     use std::fs;

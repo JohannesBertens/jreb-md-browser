@@ -1,37 +1,17 @@
-use crate::{Document, Names, index::Index, is_note, media, parse::parse, valid};
-use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
-use cap_std::fs::{Dir, File, Metadata, OpenOptions};
+use crate::{
+    Document, EntryKind, Names, Source, Stamp, index::Index, is_note, media, missing, parse::parse,
+    valid,
+};
+#[cfg(feature = "native")]
+use std::path::Path;
 use std::{
     collections::{HashMap, VecDeque},
-    io::{self, Read},
-    path::Path,
+    io,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Stamp {
-    length: u64,
-    modified: Option<cap_std::time::SystemTime>,
-    #[cfg(unix)]
-    inode: u64,
-    #[cfg(unix)]
-    change: (i64, i64),
-}
-fn stamp(m: &Metadata) -> Stamp {
-    #[cfg(unix)]
-    use cap_fs_ext::OsMetadataExt;
-    Stamp {
-        length: m.len(),
-        modified: m.modified().ok(),
-        #[cfg(unix)]
-        inode: cap_fs_ext::MetadataExt::ino(m),
-        #[cfg(unix)]
-        change: (m.ctime(), m.ctime_nsec()),
-    }
-}
 
 #[derive(Default, Debug)]
 pub struct Catalog {
@@ -45,33 +25,24 @@ impl Catalog {
     pub fn contains(&self, name: &str) -> bool {
         self.stamps.contains_key(name)
     }
-}
-fn scan(dir: &Dir, prefix: &str, out: &mut Catalog) -> io::Result<()> {
-    let mut entries: Vec<_> = dir
-        .entries()?
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            valid(&name).then(|| (name.to_lowercase(), name, entry))
-        })
-        .collect();
-    entries.sort_by(|a, b| natord::compare(&a.0, &b.0).then(a.1.cmp(&b.1)));
-    for (_, name, entry) in entries {
-        let path = format!("{prefix}{name}");
-        let Ok(meta) = entry.metadata() else { continue };
-        if meta.is_dir() {
-            if let Ok(child) = dir.open_dir_nofollow(&name) {
-                let _ = scan(&child, &format!("{path}/"), out);
-            }
-        } else if meta.is_file() && (is_note(&path) || media(&path).is_some()) {
-            if is_note(&path) {
-                out.files.push(path.clone())
-            }
-            out.names.add(&path);
-            out.stamps.insert(path, stamp(&meta));
+    /// Finishes a scan: the root README or the first file opens first, and the revision rises with the stamps.
+    /// Answers `None` when nothing changed, so the caller keeps its catalog.
+    fn finish(mut next: Catalog, previous: &Catalog) -> Option<Catalog> {
+        if previous.revision != 0 && next.stamps == previous.stamps {
+            return None;
         }
+        next.revision = previous.revision + 1;
+        next.initial = next
+            .files
+            .iter()
+            .find(|f| {
+                f.rsplit_once('.')
+                    .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case("readme"))
+            })
+            .or(next.files.first())
+            .cloned();
+        Some(next)
     }
-    Ok(())
 }
 
 mod edit;
@@ -80,31 +51,33 @@ pub struct Workspace {
     editing: bool,
     saves: AtomicU64,
     writer: Mutex<()>,
-    dir: Dir,
+    source: Arc<dyn Source>,
     pub folder: String,
     snapshot: Mutex<Arc<Catalog>>,
     scans: AtomicU64,
     syntax: Mutex<VecDeque<(Stamp, Arc<Document>)>>,
     pub(crate) index: Mutex<Index>,
 }
-fn missing() -> io::Error {
-    io::ErrorKind::NotFound.into()
-}
 impl Workspace {
+    #[cfg(feature = "native")]
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
-        let dir = Dir::open_ambient_dir(path.as_ref(), cap_std::ambient_authority())?;
+        let source = Arc::new(crate::CapSource::open(path.as_ref())?);
         let folder = path
             .as_ref()
             .canonicalize()?
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "/".into());
+        Self::with_source(&folder, source)
+    }
+    /// A workspace over any source: the local folder, or entries and texts a host supplies.
+    pub fn with_source(folder: &str, source: Arc<dyn Source>) -> io::Result<Self> {
         let ws = Self {
             editing: false,
             saves: AtomicU64::new(0),
             writer: Mutex::new(()),
-            dir,
-            folder,
+            source,
+            folder: folder.to_owned(),
             snapshot: Mutex::default(),
             scans: AtomicU64::new(0),
             syntax: Mutex::default(),
@@ -121,58 +94,55 @@ impl Workspace {
         let mut current = self.snapshot.lock().unwrap();
         if id == self.scans.load(Ordering::Acquire) {
             let mut next = Catalog::default();
-            scan(&self.dir, "", &mut next)?;
-            if current.revision == 0 || next.stamps != current.stamps {
-                next.revision = current.revision + 1;
-                next.initial = next
-                    .files
-                    .iter()
-                    .find(|f| {
-                        f.rsplit_once('.')
-                            .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case("readme"))
-                    })
-                    .or(next.files.first())
-                    .cloned();
+            self.scan_into(&mut next)?;
+            if let Some(next) = Catalog::finish(next, &current) {
+                self.source.scanned(&next);
                 *current = Arc::new(next)
             }
             self.scans.fetch_add(1, Ordering::Release);
         }
         Ok(current.clone())
     }
-    fn parent<'a>(&self, path: &'a str) -> io::Result<(Dir, &'a str)> {
-        let mut parts = path.split('/');
-        let last = parts.next_back().ok_or_else(missing)?;
-        if !valid(last) {
-            return Err(missing());
-        }
-        let mut dir = self.dir.try_clone()?;
-        for part in parts {
-            if !valid(part) {
-                return Err(missing());
+    // The one scan path, for every source: each directory is sorted naturally and case-insensitively, a
+    // folder's contents follow at the folder's place, and hidden paths, links and node_modules stay out.
+    fn scan_into(&self, out: &mut Catalog) -> io::Result<()> {
+        fn walk(source: &dyn Source, dir: &str, out: &mut Catalog) -> io::Result<()> {
+            let mut entries: Vec<_> = source
+                .list(dir)?
+                .into_iter()
+                .filter(|entry| valid(&entry.name))
+                .collect();
+            entries.sort_by(|a, b| {
+                natord::compare(&a.name.to_lowercase(), &b.name.to_lowercase())
+                    .then_with(|| a.name.cmp(&b.name))
+            });
+            for entry in entries {
+                let path = if dir.is_empty() {
+                    entry.name.clone()
+                } else {
+                    format!("{dir}/{}", entry.name)
+                };
+                match entry.kind {
+                    EntryKind::Dir => {
+                        let _ = walk(source, &path, out);
+                    }
+                    EntryKind::File if is_note(&path) || media(&path).is_some() => {
+                        if is_note(&path) {
+                            out.files.push(path.clone())
+                        }
+                        out.names.add(&path);
+                        out.stamps.insert(path, entry.stamp());
+                    }
+                    _ => (),
+                }
             }
-            dir = dir.open_dir_nofollow(part)?;
+            Ok(())
         }
-        Ok((dir, last))
-    }
-    fn open_file(&self, path: &str) -> io::Result<(File, Stamp)> {
-        let (dir, last) = self.parent(path)?;
-        let mut options = OpenOptions::new();
-        options.read(true).follow(FollowSymlinks::No);
-        #[cfg(unix)]
-        {
-            use cap_fs_ext::OpenOptionsExt;
-            options.custom_flags(libc::O_NONBLOCK);
-        }
-        let f = dir.open_with(last, &options)?;
-        let m = f.metadata()?;
-        if !m.is_file() {
-            return Err(missing());
-        }
-        Ok((f, stamp(&m)))
+        walk(self.source.as_ref(), "", out)
     }
     pub fn asset(&self, file: &str) -> io::Result<(std::fs::File, &'static str)> {
         let mime = media(file).ok_or_else(missing)?;
-        Ok((self.open_file(file)?.0.into_std(), mime))
+        Ok((self.source.open_asset(file)?, mime))
     }
     pub fn read(&self, file: &str) -> io::Result<Document> {
         let library = self.refresh()?;
@@ -182,8 +152,9 @@ impl Workspace {
         if !is_note(file) || !library.contains(file) {
             return Err(missing());
         }
-        let (mut input, key) = self.open_file(file)?;
-        if library.stamps[file] != key {
+        let key = library.stamps[file];
+        let mut input = self.source.open(file)?;
+        if input.stamp()? != key {
             return Err(io::Error::other(
                 "File changed during scan. Refresh to retry.",
             ));
@@ -202,9 +173,8 @@ impl Workspace {
             if key.length > MAX {
                 return Err(io::Error::other("Markdown file exceeds 32 MiB"));
             }
-            let mut source = String::new();
-            (&mut input).take(MAX + 1).read_to_string(&mut source)?;
-            if source.len() as u64 > MAX || stamp(&input.metadata()?) != key {
+            let source = input.read_to_string(MAX + 1)?;
+            if source.len() as u64 > MAX || input.stamp()? != key {
                 return Err(io::Error::other("File changed during read"));
             }
             let (root, outline) = parse(&source)?;

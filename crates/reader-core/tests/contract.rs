@@ -1,9 +1,12 @@
+mod common;
+use common::fixture_files;
 use reader_core::*;
-use std::fs;
+use std::{fs, sync::Arc};
+#[cfg(feature = "native")]
 use tempfile::tempdir;
-#[test]
-fn shared_fixture() {
-    let ws = Workspace::open("../../fixtures").unwrap();
+
+// The same notes through the filesystem and through a host's texts answer the same.
+fn shared_fixture(ws: &Workspace) {
     let expected: serde_json::Value =
         serde_json::from_str(include_str!("../../../fixtures/expected.json")).unwrap();
     let catalog = ws.catalog();
@@ -30,6 +33,17 @@ fn shared_fixture() {
     }
 }
 #[test]
+#[cfg(feature = "native")]
+fn shared_fixture_on_disk() {
+    shared_fixture(&Workspace::open("../../fixtures").unwrap());
+}
+#[test]
+fn shared_fixture_from_memory() {
+    let source = Arc::new(MemSource::new(fixture_files()));
+    shared_fixture(&Workspace::with_source("fixtures", source).unwrap());
+}
+#[test]
+#[cfg(feature = "native")]
 fn resolution_and_refresh() {
     let d = tempdir().unwrap();
     let root = d.path();
@@ -98,7 +112,7 @@ fn resolution_and_refresh() {
     );
     assert!(ws.search_until("query", None, || true).is_err());
 }
-#[cfg(unix)]
+#[cfg(all(unix, feature = "native"))]
 #[test]
 fn swap_symlinks_after_discovery() {
     use std::os::unix::fs::symlink;
@@ -129,6 +143,7 @@ fn swap_symlinks_after_discovery() {
     }
 }
 #[test]
+#[cfg(feature = "native")]
 fn front_matter_limits() {
     let d = tempdir().unwrap();
     let file = d.path().join("README.md");
@@ -148,6 +163,7 @@ fn front_matter_limits() {
 }
 
 #[test]
+#[cfg(feature = "native")]
 fn repeated_headings_and_complete_search_excerpts() {
     let dir = tempdir().unwrap();
     let source = format!(

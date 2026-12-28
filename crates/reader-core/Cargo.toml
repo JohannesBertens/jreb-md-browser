@@ -4,11 +4,13 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+default = ["native"]
+# The local filesystem. Without it the core takes entries and texts from a host and builds for wasm32.
+native = ["dep:cap-std", "dep:cap-fs-ext", "dep:cap-tempfile", "dep:libc"]
+
 [dependencies]
-cap-tempfile="4"
 blake3="1"
-cap-std="4"
-cap-fs-ext="4"
 pulldown-cmark={version="0.13",default-features=false}
 unicode-normalization="0.1"
 unicode_categories="0.1"
@@ -18,10 +20,13 @@ html5gum="0.7"
 yaml-rust2="0.10"
 natord="1"
 linkify = "0.10"
+cap-tempfile={version="4",optional=true}
+cap-std={version="4",optional=true}
+cap-fs-ext={version="4",optional=true}
 
 [dev-dependencies]
 serde_json="1"
 tempfile="3"
 
 [target.'cfg(unix)'.dependencies]
-libc="0.2"
+libc={version="0.2",optional=true}

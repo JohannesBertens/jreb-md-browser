@@ -283,7 +283,7 @@ fn layout(nodes: &mut [GraphNode], edges: &[(usize, usize)]) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "native"))]
 mod tests {
     use super::*;
     use std::fs;

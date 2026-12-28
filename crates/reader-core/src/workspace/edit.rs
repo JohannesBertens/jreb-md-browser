@@ -1,5 +1,5 @@
 use super::*;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 
 pub const EDIT_LIMIT: usize = 1024 * 1024;
 
@@ -41,26 +41,14 @@ impl Workspace {
         if !self.editing || !is_note(file) || !self.catalog().contains(file) {
             return Err(missing());
         }
-        let (mut input, key) = self.open_file(file)?;
+        let mut input = self.source.open(file)?;
+        let key = input.stamp()?;
         if key.length > EDIT_LIMIT as u64 {
             return Err(io::Error::new(ErrorKind::InvalidData, "Over 1 MiB"));
         }
-        let mut text = String::new();
-        (&mut input)
-            .take(EDIT_LIMIT as u64 + 1)
-            .read_to_string(&mut text)?;
-        let meta = input.metadata()?;
-        if stamp(&meta) != key || meta.permissions().readonly() {
+        let text = input.read_to_string(EDIT_LIMIT as u64 + 1)?;
+        if input.stamp()? != key || self.source.readonly(file)? {
             return Err(io::Error::other("Changed or read-only file"));
-        }
-        #[cfg(unix)]
-        {
-            use cap_fs_ext::MetadataExt;
-            if meta.nlink() != 1 || cap_fs_ext::OsMetadataExt::mode(&meta) & 0o7000 != 0 {
-                return Err(io::Error::other(
-                    "Unsupported file permissions or hard link",
-                ));
-            }
         }
         validate(&text)?;
         let bare = text.replace("\r\n", "");
@@ -120,22 +108,14 @@ impl Workspace {
             text.to_owned()
         };
         validate(&bytes)?;
-        let (dir, name) = self.parent(file)?;
-        let (input, _) = self.open_file(file)?;
-        let mut temp = cap_tempfile::TempFile::new(&dir)?;
-        temp.write_all(bytes.as_bytes())?;
-        temp.as_file()
-            .set_permissions(input.metadata()?.permissions())?;
-        temp.as_file().sync_all()?;
-        drop(input);
-        check()?;
-        temp.replace(name)?;
+        self.source
+            .save_atomic(file, bytes.as_bytes(), &mut || check().map(|_| ()))?;
         self.saves.fetch_add(1, Ordering::Release);
         Ok(())
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "native"))]
 mod tests {
     use super::*;
     use std::fs;

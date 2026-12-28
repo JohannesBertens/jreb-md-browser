@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Internal: the core builds for wasm32. File access sits behind a `Source` trait with a local-folder and a host-fed
+  snapshot implementation, so a Pi Roam plugin can use it; the terminal and browser readers behave as before.
+
 ## [v0.7.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.7.0) — 2026-12-28
 
 - Edit Markdown on the left with a live preview on the right in wide terminals and browsers. Narrow screens retain a full-width preview toggle.

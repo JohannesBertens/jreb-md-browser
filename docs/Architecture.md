@@ -21,7 +21,7 @@ flowchart TD
 | Crate | Responsibilities | Main files under `crates/<crate>/src` |
 | --- | --- | --- |
 | `md-explorer` | Select a mode, open the workspace, start the chosen reader and connect browser handoff | `main.rs` |
-| `reader-core` | File access, catalog, Markdown syntax, link targets, outline, search and backlinks | `workspace.rs`, `parse.rs`, `document.rs`, `resolve.rs`, `index.rs` |
+| `reader-core` | File access behind the `Source` trait (the local folder, or entries and texts a host feeds it), catalog, Markdown syntax, link targets, outline, search and backlinks | `workspace.rs`, `source.rs`, `native.rs`, `snapshot.rs`, `parse.rs`, `document.rs`, `resolve.rs`, `index.rs` |
 | `reader-web` | HTTP routes, HTML generation and embedded browser assets | `lib.rs`, `render.rs` |
 | `reader-tui` | Terminal lifecycle, background work, layout, navigation, selection and media | `lib.rs`, `worker.rs`, `app.rs`, `layout.rs`, `selection.rs`, `diagram.rs`, `media.rs` |
 
@@ -33,7 +33,7 @@ The executable owns an `Arc<Workspace>`. In the full build it connects the two r
 
 ### From disk to a document
 
-1. `Workspace::open` catalogs Markdown paths under the chosen root. Hidden paths, symbolic links and `node_modules` are skipped. A root README takes priority. The catalog records the initial file, sorted paths, file stamps and revision.
+1. `Workspace::open` opens the folder through a `Source` (the local filesystem, or a snapshot a host feeds entries and texts) and catalogs Markdown paths under the chosen root. Hidden paths, symbolic links and `node_modules` are skipped. A root README takes priority. The catalog records the initial file, sorted paths, file stamps and revision.
 2. `Workspace::read` reads a document against a catalog snapshot. The parser converts pulldown-cmark events into typed nodes with source byte ranges. It handles front matter, callouts, wiki references, bare URLs, HTML conversion and heading IDs. Markdown files over 32 MiB and nesting beyond 128 levels are rejected. The syntax cache holds up to 32 files of at most 256 KiB each.
 3. The resolver turns references into local destinations, external URLs, choices or unresolved targets. For example, `[[guides/Deployment#Rollback|Undo a release]]` supplies a label and a section target. Duplicate headings receive distinct IDs. URL escaping belongs to the web adapter and cell positions belong to the terminal.
 4. Both adapters use `Workspace::asset` for local images. The browser receives image bytes over HTTP. The terminal decodes a bounded preview.
