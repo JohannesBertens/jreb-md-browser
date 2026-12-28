@@ -4,9 +4,9 @@
 // answer what the server answers a reader (`contract.ts`'s shapes: snake_case, byte spans, the catalog revision);
 // `open` answers where to show a page, and its card's button opens the library's view there. Each tool opens its
 // library for the call with `read` (`getThingWith`), so an agent without it is refused with what they may do. The
-// agent finds libraries with `pi__things__workspace__things`; a person hands one over by an `@` mention, the coding
-// rail's "Open as Markdown library" or "+ New". No tool uses the `edit` methods in v0.1. A library mentioned in an
-// input expands to where it is and the notes it holds.
+// agent finds libraries with `pi__things__workspace__things`; a person hands one over by an `@` mention or "+ New".
+// No tool uses the `edit` methods in v0.1. A library mentioned in an input expands to where it is and the notes it
+// holds.
 import {
 	agentTool,
 	arr,
@@ -29,9 +29,7 @@ import { LibraryId, LibraryKind, type Scope } from "./contract.ts";
 import { messages } from "./messages.ts";
 
 /** Where a library's id comes from, as the tools' descriptions say it (once per file). */
-const LIBRARY_FROM =
-	`\`library\` from ${agentTool(Workspace.name, "things")}, a make's answer, an \`@\` mention of it or the coding ` +
-	'rail\'s "Open as Markdown library"';
+const LIBRARY_FROM = `\`library\` from ${agentTool(Workspace.name, "things")}, a make's answer or an \`@\` mention of it`;
 
 /** A library's id, said. */
 const LIBRARY = described(LibraryId, "The library's id: what to pass when a tool takes one for it.");

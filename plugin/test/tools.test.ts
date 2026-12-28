@@ -144,9 +144,10 @@ describe("the library's tools", () => {
 		for (const name of [FILES_TOOL, SEARCH_TOOL, BACKLINKS_TOOL, GRAPH_TOOL, OUTLINE_TOOL, OPEN_TOOL]) {
 			assert.ok(shown.includes(name), `${name} is in the inventory`);
 		}
-		// Every id parameter says where it comes from.
-		assert.match(shown, /pi__things__workspace__things/);
-		assert.match(shown, /mention of it/);
+		// Every id parameter says where it comes from: the things list, a make's answer or an `@` mention, and nowhere
+		// else (the coding rail has no item for a library in v0.1).
+		assert.match(shown, /`library` from pi__things__workspace__things, a make's answer or an `@` mention of it/);
+		assert.doesNotMatch(shown, /coding rail|Open as Markdown library/);
 	});
 });
 
