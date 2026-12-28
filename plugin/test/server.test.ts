@@ -335,6 +335,21 @@ describe("a library", () => {
 		assert.equal(await readFile(join(notes, "math.md"), "utf8"), text);
 	});
 
+	it("refuses a save over a draft taken before a change on disk, writing nothing", async () => {
+		const library = await libraryOf(notes);
+		const draft = await call<{ tag: string }>(ann, library, "draft", { file: "math.md" });
+		// Changed on disk meanwhile, by someone else.
+		const changed = "# Formulas, changed\n";
+		await writeFile(join(notes, "math.md"), changed);
+		await refused(
+			call(ann, library, "save", { file: "math.md", tag: draft.tag, text: "# Over it\n" }),
+			"invalid",
+			"changedOnDisk",
+		);
+		assert.equal(await readFile(join(notes, "math.md"), "utf8"), changed);
+		assert.equal((await call<{ source: string }>(ann, library, "page", { file: "math.md" })).source, changed);
+	});
+
 	it("refuses a folder without notes, a missing folder and a file, making nothing", async () => {
 		await refused(libraryOf(empty), "invalid", "noNotes");
 		await refused(libraryOf(join(notes, "missing")), "invalid", "folderMissing");
