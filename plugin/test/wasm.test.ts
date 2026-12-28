@@ -148,6 +148,27 @@ describe("the vendored module through the engine", () => {
 		reader.drop();
 	});
 
+	it("catalogs an attachment with its type, and asks again for a note whose listing entry changed", () => {
+		const { reader, notes } = loaded(engine);
+		const entries = [...notes.entries, { dir: "", name: "pixel.png", kind: "file" as const, len: 67 }];
+		reader.call("load", { entries, folder: "fixtures", writable: true });
+		const catalog = reader.call<{ media: { file: string; mime: string }[]; need?: string[] }>("catalog", {});
+		assert.deepEqual(catalog.media, [{ file: "pixel.png", mime: "image/png" }]);
+		// The note changed on disk since its text was given: the core lets go of that text and asks for it again.
+		const changed = entries.map((entry) =>
+			entry.name === "README.md" ? { ...entry, len: entry.len + 1, modified: 1_700_000_000_000 } : entry,
+		);
+		const again = reader.call<{ need: string[] }>("load", { entries: changed, folder: "fixtures", writable: true });
+		assert.deepEqual(again.need, ["README.md"]);
+		assert.throws(
+			() => reader.call("document", { file: "README.md" }),
+			(error: unknown) => error instanceof Fault && error.kind === "need_text",
+		);
+		reader.call("texts", { files: notes.texts.filter((f) => f.file === "README.md") });
+		assert.equal(reader.call<{ file: string }>("document", { file: "README.md" }).file, "README.md");
+		reader.drop();
+	});
+
 	it("answers the graph of a file and a link's destination", () => {
 		const { reader } = loaded(engine);
 		const graph = reader.call<{ nodes: { display: string }[]; edges: number[][] }>("graph", { file: "README.md" });

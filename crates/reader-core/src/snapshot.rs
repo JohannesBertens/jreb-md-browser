@@ -61,10 +61,13 @@ impl SnapshotSource {
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap()
     }
-    /// Replaces the listing; the next `Workspace::refresh` scans it. A changed entry reads again where it failed.
+    /// Replaces the listing; the next `Workspace::refresh` scans it. A changed entry is a new note to the core:
+    /// its held text and its failure no longer apply, so the host is asked for it again. Texts of entries that
+    /// left the listing are dropped; they could never be asked for again.
     pub fn load(&self, entries: impl IntoIterator<Item = (String, Entry)>) {
         let mut state = self.lock();
         let mut dirs: HashMap<String, HashMap<String, Entry>> = HashMap::new();
+        let mut listed = HashSet::new();
         for (dir, entry) in entries {
             let path = if dir.is_empty() {
                 entry.name.clone()
@@ -73,11 +76,14 @@ impl SnapshotSource {
             };
             if state.entry(&path) != Some(&entry) {
                 state.failed.remove(&path);
+                state.texts.remove(&path);
             }
+            listed.insert(path);
             dirs.entry(dir)
                 .or_default()
                 .insert(entry.name.clone(), entry);
         }
+        state.texts.retain(|path, _| listed.contains(path));
         folders(&mut dirs);
         state.dirs = dirs;
     }
@@ -294,6 +300,50 @@ mod tests {
             ("notes/a.md", Some(5)),
         ]));
         assert_eq!(source.needed(usize::MAX), ["b.md"]);
+    }
+
+    #[test]
+    fn a_changed_entry_loses_its_stale_text() {
+        let source = Arc::new(SnapshotSource::new(usize::MAX));
+        let ws = Workspace::with_source("notes", source.clone()).unwrap();
+        let listing = |readme: (u64, Option<u64>), gone: Option<(u64, Option<u64>)>| {
+            let mut list = vec![(
+                String::new(),
+                Entry::new("README.md", EntryKind::File, readme.0, readme.1),
+            )];
+            if let Some((len, modified)) = gone {
+                list.push((
+                    "notes".to_owned(),
+                    Entry::new("Gone.md", EntryKind::File, len, modified),
+                ));
+            }
+            list
+        };
+        let first = listing((4, Some(1)), Some((4, Some(1))));
+        source.load(first.clone());
+        source.put_texts([("README.md", "old"), ("notes/Gone.md", "bye")]);
+        assert_eq!(ws.catalog().revision, 1);
+        assert_eq!(ws.refresh().unwrap().revision, 2);
+        assert_eq!(ws.read("README.md").unwrap().source.as_ref(), "old");
+        // A new length or time makes the held text stale: the host is asked again.
+        source.load(listing((3, Some(2)), None));
+        let catalog = ws.refresh().unwrap();
+        assert_eq!(catalog.revision, 3);
+        assert_eq!(catalog.files, ["README.md"]);
+        assert_eq!(source.needed(usize::MAX), ["README.md"]);
+        assert_eq!(ws.read("README.md").unwrap_err().kind(), crate::NEED_TEXT);
+        assert_eq!(
+            source.text("notes/Gone.md"),
+            None,
+            "a vanished entry's text is dropped"
+        );
+        source.put_texts([("README.md", "new")]);
+        assert_eq!(ws.read("README.md").unwrap().source.as_ref(), "new");
+        assert!(Arc::ptr_eq(&catalog, &ws.refresh().unwrap()));
+        // An identical listing keeps the held text.
+        source.load(listing((3, Some(2)), None));
+        assert!(Arc::ptr_eq(&catalog, &ws.refresh().unwrap()));
+        assert_eq!(ws.read("README.md").unwrap().source.as_ref(), "new");
     }
 
     #[test]
