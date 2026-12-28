@@ -115,7 +115,7 @@ export default defineFacet((host) => {
 					// Only what the core cataloged is the library's to serve: a file beside the notes that is no picture is not.
 					if (mime === undefined || !catalog.media.includes(path)) throw invalidAsset(path);
 					// A placed folder is a full path in its machine's spelling, so it has rules to join by.
-					return { real: appendedPath(place.folder, path) as string, mime };
+					return { real: appendedPath(place.folder, path)!, mime };
 				},
 				refresh: async (_args, ctx) => {
 					await checkReach(things, keep.value, workspace, where(), caller, ctx);
@@ -207,8 +207,8 @@ async function thisDevice(ctx: Ctx<PiRoamPrincipal>): Promise<MachineId> {
 /** The asset route (`/x/jreb.md-explorer/asset/<thing>/<path…>`): a picture of library `:thing` at `*path` below its folder, in the workspace `?workspace=` names, for the person the request is signed in as. */
 const ASSET_PATH = jrebPlugin.route("asset");
 
-/** A picture's own CSP: nothing in it runs, nowhere does it load from, nothing frames it (a `sandbox` answer). */
-const ASSET_CSP = "default-src 'none'; sandbox";
+/** A picture's own CSP: nothing in it loads from anywhere (an inline answer's adds `sandbox`, so nothing in it runs). */
+const ASSET_CSP = "default-src 'none'";
 
 /** Serves the asset route on `host`: `GET` (and `HEAD`) of a picture. */
 function serveAssets(host: FacetHost<PiRoamPrincipal>): void {

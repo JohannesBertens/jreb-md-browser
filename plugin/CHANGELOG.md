@@ -1,5 +1,15 @@
+# Changelog
+
 ## [0.1.0]
 
 ### Added
 
-- First version.
+- The Markdown library kind (`jreb.md-explorer.library`): a folder of Markdown notes on a machine, read through the
+  vendored Markdown core (`vendor/md_wasm.wasm`). Read follows the catalog (`revision`, `fileCount`, `initial`,
+  `partial`) and asks pages with outline and tree, searches with byte ranges, backlinks, the link graph, files and
+  link destinations; `refresh` lists the folder anew and a `changed` event follows a moved revision. The library's
+  pictures are served through `/x/jreb.md-explorer/asset/<library>/<path>` with ranges, for the person the request is
+  signed in as.
+- Edit (a Participant's) drafts, previews and saves a note; a save over a draft taken before a change on disk is refused.
+- A make form picking the folder on one of the machines the person may use; a folder without notes makes nothing.
+- The machine rule holds as Files applies it: Use reaches any folder, Read alone only a place's folders.

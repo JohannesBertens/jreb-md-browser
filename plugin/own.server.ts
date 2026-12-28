@@ -16,6 +16,7 @@ import {
 	appendedPath,
 	bool,
 	ChordError,
+	type ComposeContext,
 	type Context,
 	type Ctx,
 	contribute,
@@ -285,7 +286,7 @@ async function inParallel(work: () => Promise<void>): Promise<void> {
 
 /** Full path `path` below placed folder `folder`, by the machine's own rules: a placed folder is full, so it has rules to join by. */
 function joined(folder: FolderPath, path: string): string {
-	return appendedPath(folder, path) as string;
+	return appendedPath(folder, path)!;
 }
 
 /** The path of a listing's entry, relative to the library's folder. */
@@ -414,7 +415,7 @@ export const Readers = jrebPlugin.local("readers", {
 	params: { library: LibraryId },
 	members: {
 		/** The core's `method` with `args` on the library's reader, listed and loaded first when the listing is stale. */
-		call: method(obj({ workspace: WorkspaceId, method: str(), args: obj({}, { open: true }) }), unknown()),
+		call: method(obj({ workspace: WorkspaceId, method: str(), args: unknown() }), unknown()),
 		/** Lists the folder anew and reloads what changed; answers what the reader holds. */
 		refresh: method(obj({ workspace: WorkspaceId }), ReadersState),
 		/** The catalog as held. */
@@ -435,10 +436,10 @@ export type ReadersApi = {
 /** `ref` as the kind's object uses it. */
 export function readersOf(ref: Reference<typeof Readers>): ReadersApi {
 	return {
-		call: async (workspace, method, args, ctx) => {
+		call: async <T>(workspace: WorkspaceId, method: string, args: object, ctx: Ctx<PiRoamPrincipal>) => {
 			const answer = await ref.call({ workspace, method, args }, ctx);
 			// The ABI's shapes are the caller's to name (lib.rs's table); the kind's methods name them.
-			return answer as never;
+			return answer as T;
 		},
 		refresh: (workspace, ctx) => ref.refresh({ workspace }, ctx),
 		state: () => ref.catalog.value,
@@ -486,8 +487,8 @@ type Deps = {
 	readonly folder: FolderPath;
 };
 
-/** The wasm engine of this server generation: what the engine object publishes and every reader is opened from. */
-export const Engines = jrebPlugin.registry<Engine, Engine>("engines", { version: 1 });
+/** The wasm engine of this server generation: what the engine object publishes and every reader is opened from; none until the engine object is live. */
+export const Engines = jrebPlugin.registry<Engine, Engine | undefined>("engines", { version: 1 });
 
 /** The engine's object: compiles the vendored module and holds it for the plugin's life. */
 export const EngineObject = jrebPlugin.local("engine", { version: 1, params: {}, members: {} });
@@ -522,13 +523,13 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 	contribute(host, jrebPlugin.id("engine-held"), (self) => void self.get(EngineObject, {}));
 }
 
-/** The registry's value: the engine the engine object contributed. */
-function theEngine(table: RegistryTable<Engine>): Engine {
+/** The registry's value: the engine the engine object contributed (none before that; a second is reported). */
+function theEngine(table: RegistryTable<Engine>, { report }: ComposeContext): Engine | undefined {
 	const [first, ...more] = table;
-	if (first === undefined || more.length > 0) {
-		throw new Error(`jreb.md-explorer: ${table.length} engines contributed; one expected`);
+	if (more.length > 0) {
+		report({ message: "only the engine object gives the engine", plugins: table.map(({ plugin }) => plugin) });
 	}
-	return first.value;
+	return first?.value;
 }
 
 /** Serves the readers on `host`: one object per library, kept `IDLE_MS` past its last holder. */
@@ -541,14 +542,21 @@ export function serveReaders(host: FacetHost<PiRoamPrincipal>): void {
 			const engines = self.registry(Engines);
 			const record = Record.at(self, library);
 			const status = self.writable<ReadersState>(UNLOADED);
+			self.retryOn(engines);
+			const engine = (): Engine => {
+				// The engine object contributes it at the load; a reader asked before that waits for the next value.
+				const found = engines.value;
+				if (found === undefined) throw new Error("jreb.md-explorer: the engine is not compiled yet");
+				return found;
+			};
 			const held = self.open(
-				async () => new Held(engines.value),
+				async () => new Held(engine()),
 				(opened) => opened.drop(),
 			);
 			const deps = (workspace: WorkspaceId): Deps => ({
 				things,
 				keep: keep.value,
-				engine: engines.value,
+				engine: engine(),
 				held: held.value,
 				status,
 				workspace,
@@ -565,10 +573,12 @@ export function serveReaders(host: FacetHost<PiRoamPrincipal>): void {
 }
 
 /** The core's `method` on the library's reader: loaded first when stale; a page the core lacks text for is read and asked again; a panicked reader is replaced. */
-async function call(deps: Deps, method: string, args: object, ctx: Ctx<PiRoamPrincipal>): Promise<JsonValue> {
+async function call(deps: Deps, method: string, args: unknown, ctx: Ctx<PiRoamPrincipal>): Promise<JsonValue> {
+	// The core takes an object; anything else is the empty arguments.
+	const object: object = typeof args === "object" && args !== null ? args : {};
 	if (method !== "version" && !deps.held.fresh) await load(deps, ctx);
 	try {
-		return deps.held.reader.call(method, args);
+		return deps.held.reader.call(method, object);
 	} catch (error) {
 		if (!(error instanceof Fault)) throw error;
 		if (error.kind === "panic") {
@@ -578,17 +588,17 @@ async function call(deps: Deps, method: string, args: object, ctx: Ctx<PiRoamPri
 				message: messages.message("panicked"),
 			});
 		}
-		if (error.kind === "need_text" && "file" in args && typeof args.file === "string") {
+		if (error.kind === "need_text" && "file" in object && typeof object.file === "string") {
 			// A note beyond the budget, asked for by its page: read it alone, then ask again.
-			await supply(deps, args.file, ctx);
+			await supply(deps, object.file, ctx);
 			try {
-				return deps.held.reader.call(method, args);
+				return deps.held.reader.call(method, object);
 			} catch (again) {
-				if (again instanceof Fault) throw refused(method, args, again);
+				if (again instanceof Fault) throw refused(method, object, again);
 				throw again;
 			}
 		}
-		throw refused(method, args, error);
+		throw refused(method, object, error);
 	}
 }
 
@@ -657,12 +667,12 @@ function reached(deps: Deps, ctx: Context): Promise<MachineHost> {
 /** A fault of the core as the caller reads it: English for logs and agents, a message for people. */
 function refused(method: string, args: object, fault: Fault): ReturnType<typeof invalid> {
 	const text = `jreb.md-explorer: ${method}: ${fault.message}`;
+	const file: unknown = Reflect.get(args, "file");
 	switch (fault.kind) {
 		case "not_found":
-			return typeof Reflect.get(args, "file") === "string"
-				? invalid("args", `${text} (${Reflect.get(args, "file")})`, {
-						message: messages.message("noNote", Reflect.get(args, "file") as string),
-					})
+			// The core names no file in its fault: the call's own says which note is missing.
+			return typeof file === "string"
+				? invalid("args", `${text} (${file})`, { message: messages.message("noNote", file) })
 				: invalid("args", text, { message: messages.message("couldNotRead", fault.message) });
 		case "unsupported":
 			return invalid("args", text, { message: messages.message("readOnly") });
