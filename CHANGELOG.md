@@ -4,8 +4,9 @@
 
 - Internal: the core builds for wasm32. File access sits behind a `Source` trait with a local-folder and a host-fed
   snapshot implementation, the document tree serializes to JSON, `$…$` and `$$…$$` become math nodes (shown as the
-  TeX as written), and the web reader's HTML rendering lives in the core. A Pi Roam plugin uses it; the terminal and
-  browser readers behave as before.
+  TeX as written), and the web reader's HTML rendering lives in the core. A C ABI over the core (`crates/md-wasm`)
+  builds to `plugin/vendor/md_wasm.wasm` in CI and with `packaging/wasm.sh`, checked by a Node smoke test. A Pi Roam
+  plugin uses it; the terminal and browser readers behave as before.
 
 ## [v0.7.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.7.0) — 2026-12-28
 
