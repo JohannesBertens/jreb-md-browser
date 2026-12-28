@@ -16,7 +16,7 @@
   },
   "scripts": {
     "start": "cargo run --release --locked -p md-explorer --",
-    "test": "node --test",
+    "test": "node --test test.js edit.test.js roadmap.test.js tests/http.test.js",
     "stage": "node packaging/stage.mjs",
     "test:package": "node tests/package.mjs",
     "test:native": "npm test"
