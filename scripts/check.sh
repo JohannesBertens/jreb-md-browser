@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 export VIRTUAL_ENV="$PWD/target/checks"
 export PATH="$VIRTUAL_ENV/bin:$PATH"
-if [ ! -x "$VIRTUAL_ENV/bin/mkdocs" ] || [ ! -x node_modules/.bin/playwright ]; then
+if [ ! -x "$VIRTUAL_ENV/bin/mkdocs" ] || [ ! -x node_modules/.bin/playwright ] || [ ! -x plugin/node_modules/.bin/pi-roam ]; then
     echo "Run ./scripts/setup.sh first." >&2
     exit 1
 fi
@@ -27,3 +27,12 @@ python tests/graphics.py "$cli"
 python tests/terminal.py "$cli" --browser
 npm run stage
 MD_TEST_PTY=1 npm run test:package
+
+# The Pi Roam plugin (plugin/): its TypeScript, Biome and `pi-roam plugin check`, then its server, worker and hot-swap
+# tests and its page tests, the last two in the Chromium the browser tests above already need.
+(
+    cd plugin
+    npm run check
+    npm test
+    npm run test:page
+)

@@ -25,13 +25,14 @@ Open the field guide, follow a link, press **Ctrl+P** and check the same page in
 | Terminal input, layout and graphics | `crates/reader-tui` | Both terminal builds and pseudo-terminal tests |
 | HTTP responses and browser UI | `crates/reader-web` and `web/` | Chromium tests at desktop and mobile widths |
 | Commands and pairing | `crates/md-explorer` | CLI help and two-way navigation and scrolling |
+| The wasm module and the Pi Roam plugin | `crates/md-wasm` and `plugin/` | `cargo test -p md-wasm`, then `npm run check`, `npm test` and `npm run test:page` in `plugin/` |
 | Packaging | `packaging/`, `install.sh` and `install.ps1` | Offline launcher and an isolated install directory |
 
 Read the [architecture guide](docs/Architecture.md) before changing behavior shared by both readers. Keep shared logic in Rust. Keep JavaScript focused on browser interactions and the launcher. Preserve the terminal-only build, bounded image handling and local file restrictions.
 
 ## Test your change
 
-Add a regression test that fails before the fix. Follow the [development setup](README.md#development) and run `./scripts/check.sh` before committing and pushing. The same result covers both steps when the tested tree is unchanged. The suite includes paired browser and terminal tests. For an installer change, set `MD_EXPLORER_INSTALL_DIR` to an empty temporary directory and verify the installed version. Check that a bad checksum leaves the previous binary intact.
+Add a regression test that fails before the fix. Follow the [development setup](README.md#development) and run `./scripts/check.sh` before committing and pushing. The same result covers both steps when the tested tree is unchanged. The suite includes paired browser and terminal tests, and the Pi Roam plugin's checks and tests (the plugin follows [Pi Roam's rules for plugins](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md#develop); its texts live in `plugin/messages.ts`, its API is `plugin/contract.ts`). For an installer change, set `MD_EXPLORER_INSTALL_DIR` to an empty temporary directory and verify the installed version. Check that a bad checksum leaves the previous binary intact.
 
 To build the documentation, run `./scripts/setup.sh` once and then `PATH="$PWD/target/checks/bin:$PATH" sh packaging/docs.sh` from the repository root. Serve the result with `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site`. Edit the source Markdown. The generated site stays under `dist/`.
 

@@ -7,6 +7,7 @@ for tool in actionlint shellcheck rustup npm python3; do
 done
 rustup component add clippy rustfmt
 npm ci --omit=optional
+(cd plugin && npm install --ignore-scripts)
 npx --no-install playwright install chromium
 python3 -m venv target/checks
 target/checks/bin/python -m pip install pexpect==4.9.0 pyte==0.8.2 mkdocs==1.6.1
