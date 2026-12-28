@@ -19,6 +19,8 @@
 		"own.server.ts",
 		"server.ts",
 		"web.tsx",
+		"worker.ts",
+		"tool-names.ts",
 		"library/",
 		"vendor/",
 		"README.md",
