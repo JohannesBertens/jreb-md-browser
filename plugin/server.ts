@@ -136,8 +136,10 @@ export default defineFacet((host) => {
 					}
 					const at = await reachedMachine(things, keep.value, workspace, place.machine, ctx);
 					await writeText(at, place.folder, file, text, ctx);
-					// The core holds the saved text now; the next listing finds the note changed and reads it anew.
+					// The core holds the saved text now, and lists the folder anew so the note's stamp is the disk's: a save
+					// over a draft taken before this one is refused.
 					await readers.call(workspace, "texts", { files: [{ file, text }] }, ctx);
+					await readers.refresh(workspace, ctx);
 					return { saved: true };
 				},
 			};

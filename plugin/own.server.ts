@@ -446,11 +446,13 @@ export function readersOf(ref: Reference<typeof Readers>): ReadersApi {
 	};
 }
 
-/** A library's reader as its readers object holds it, with what it listed last and when it loaded. */
+/** A library's reader as its readers object holds it, with what it listed last, when it loaded, and the load under way. */
 class Held {
 	reader: Reader;
 	listed: Listed | undefined;
 	loadedAt = 0;
+	/** The load callers of the moment share, so two asks of a stale reader list the folder once. */
+	loading: Promise<ReadersState> | undefined;
 
 	constructor(engine: Engine) {
 		this.reader = engine.open();
@@ -467,6 +469,7 @@ class Held {
 		this.reader = engine.open();
 		this.listed = undefined;
 		this.loadedAt = 0;
+		this.loading = undefined;
 	}
 
 	/** Whether the last listing is younger than `FRESH_MS`. */
@@ -565,7 +568,7 @@ export function serveReaders(host: FacetHost<PiRoamPrincipal>): void {
 			return {
 				catalog: self.derive([status], ([state]) => state),
 				call: ({ workspace, method, args }, ctx) => call(deps(workspace), method, args, ctx),
-				refresh: ({ workspace }, ctx) => load(deps(workspace), ctx),
+				refresh: ({ workspace }, ctx) => reload(deps(workspace), ctx),
 			};
 		},
 		{ linger: IDLE_MS },
@@ -576,7 +579,7 @@ export function serveReaders(host: FacetHost<PiRoamPrincipal>): void {
 async function call(deps: Deps, method: string, args: unknown, ctx: Ctx<PiRoamPrincipal>): Promise<JsonValue> {
 	// The core takes an object; anything else is the empty arguments.
 	const object: object = typeof args === "object" && args !== null ? args : {};
-	if (method !== "version" && !deps.held.fresh) await load(deps, ctx);
+	if (method !== "version" && !deps.held.fresh) await reload(deps, ctx);
 	try {
 		return deps.held.reader.call(method, object);
 	} catch (error) {
@@ -600,6 +603,16 @@ async function call(deps: Deps, method: string, args: unknown, ctx: Ctx<PiRoamPr
 		}
 		throw refused(method, object, error);
 	}
+}
+
+/** Loads the library, as the load under way already does for every caller asking in the meantime. */
+async function reload(deps: Deps, ctx: Ctx<PiRoamPrincipal>): Promise<ReadersState> {
+	if (deps.held.loading === undefined) {
+		deps.held.loading = load(deps, ctx).finally(() => {
+			deps.held.loading = undefined;
+		});
+	}
+	return deps.held.loading;
 }
 
 /** Lists the folder, loads the listing into the core, reads what is new or changed, and tells the state. */
@@ -698,8 +711,8 @@ function unreadableFolder(folder: FolderPath, error: FileError): ReturnType<type
 
 /**
  * Writes `text` to note `file` of the library at `at` atomically: a temporary file in the folder
- * (`.<name>.md-explorer-<random>.tmp`), written and flushed, renamed over the note, the folder flushed. A failure past the
- * temporary file leaves it for the machine's cleaner and refuses.
+ * (`.<name>.md-explorer-<random>.tmp`), written and flushed, renamed over the note, the folder flushed. A failure before
+ * the rename removes the temporary file and refuses; the note is as it was.
  */
 export async function writeText(
 	at: MachineHost,
@@ -713,10 +726,16 @@ export async function writeText(
 	const note = joined(folder, file);
 	const written = await env.writeFile(temporary, ENCODER.encode(text), ctx);
 	if (!written.ok) throw saveFailed(written.error);
-	const flushed = await env.flushFile(temporary, ctx);
-	if (!flushed.ok) throw saveFailed(flushed.error);
-	const renamed = await env.renameFile(temporary, note, ctx);
-	if (!renamed.ok) throw saveFailed(renamed.error);
+	try {
+		const flushed = await env.flushFile(temporary, ctx);
+		if (!flushed.ok) throw saveFailed(flushed.error);
+		const renamed = await env.renameFile(temporary, note, ctx);
+		if (!renamed.ok) throw saveFailed(renamed.error);
+	} catch (error) {
+		// The note is as it was; the temporary file goes.
+		await env.remove(temporary, { force: true }, ctx);
+		throw error;
+	}
 	const dir = await env.flushDir(folder, ctx);
 	if (!dir.ok) throw saveFailed(dir.error);
 }
