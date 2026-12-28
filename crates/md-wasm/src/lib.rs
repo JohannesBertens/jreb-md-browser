@@ -22,13 +22,15 @@
 //! | `resolve` | `{ file, raw, wiki?, image? }` | the `Destination`: `{ kind: "Local", file, fragment }`, `{ kind: "Asset", path }`, `{ kind: "External", url }`, `{ kind: "Choices", candidates, fragment }` or `{ kind: "Missing" }` |
 //! | `draft` | `{ file }` | `{ text, tag, crlf }` |
 //! | `preview` | `{ file, text }` | the `document` shape for the draft |
-//! | `check_save` | `{ file, tag, text }` | `{ ok }` or `{ ok: false, reason }` |
+//! | `check_save` | `{ file, tag, text }` | `{ ok }` or `{ ok: false, reason }`; `not_found`, `need_text` or `unsupported` as errors |
 //! | `version` | `{}` | `{ core, abi }` |
 //!
 //! `dir` is "" for the root and otherwise a path without a trailing `/`; `modified` is milliseconds since the
 //! epoch; `budget` is the bytes of text the host may supply this round (64 MiB by default). `writable` (false by
 //! default) lets the host declare the library writable, so `draft` and `check_save` run their checks; the host
 //! declares it and the host enforces it: every write is the host's own (`save_atomic` stays `Unsupported`).
+//! A re-`load` that changes an entry drops its held
+//! text: the note returns in `need` and `document` answers `need_text` until the host supplies it again.
 //! `definitions` are the spans of the footnote definitions, the link reference definitions having been resolved
 //! into `Ref` nodes. All spans, `start`/`end` and `definitions` are bytes of the file's UTF-8.
 //!
@@ -524,8 +526,8 @@ fn resolve(inst: &mut Instance, args: &Value) -> Answer {
     serde_json::to_value(&dest).map_err(|e| Fault::new(FaultKind::Invalid, e.to_string()))
 }
 
-// A refusal is an answer, not an error: the host shows the reason. Only a file the core does not know, or a
-// source that cannot edit at all, is an error.
+// A refusal is an answer, not an error: the host shows the reason. A file the core does not know, a text the
+// host has not supplied or a source that cannot edit at all is an error the host acts on.
 fn check_save(inst: &mut Instance, args: &Value) -> Answer {
     let (file, tag, text) = (text(args, "file")?, text(args, "tag")?, text(args, "text")?);
     match inst.ws.check_save(file, tag, text) {
@@ -533,7 +535,7 @@ fn check_save(inst: &mut Instance, args: &Value) -> Answer {
         Err(e)
             if matches!(
                 e.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::Unsupported
+                io::ErrorKind::NotFound | io::ErrorKind::Unsupported | NEED_TEXT
             ) =>
         {
             Err(e.into())

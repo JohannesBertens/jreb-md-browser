@@ -216,6 +216,47 @@ fn load_catalog_files_graph_search_resolve() {
 }
 
 #[test]
+fn a_reloaded_change_asks_for_the_text_again() {
+    let h = Handle::open();
+    let note = |len: u64| json!({ "dir": "", "name": "README.md", "kind": "file", "len": len, "modified": 1 });
+    h.load(json!({ "entries": [note(7)] }));
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Title" }] }),
+    );
+    assert_eq!(
+        h.call("document", json!({ "file": "README.md" }))["source"],
+        "# Title"
+    );
+    // A new listing: the same note with a new length. The held text is stale.
+    let moved = h.load(json!({ "entries": [note(11)] }));
+    assert_eq!(moved["revision"], 3);
+    assert_eq!(moved["need"], json!(["README.md"]));
+    assert_eq!(moved["needBytes"], 11);
+    assert_eq!(
+        h.call("document", json!({ "file": "README.md" }))["error"]["kind"],
+        "need_text"
+    );
+    assert_eq!(
+        h.call("catalog", json!({}))["missing"],
+        json!(["README.md"])
+    );
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
+    );
+    let doc = h.call("document", json!({ "file": "README.md" }));
+    assert_eq!(doc["source"], "# Elsewhere");
+    assert_eq!(doc["revision"], 3);
+    // An identical listing keeps everything.
+    assert_eq!(h.load(json!({ "entries": [note(11)] }))["revision"], 3);
+    assert_eq!(
+        h.call("document", json!({ "file": "README.md" }))["source"],
+        "# Elsewhere"
+    );
+}
+
+#[test]
 fn need_text_then_texts_then_document() {
     let h = Handle::open();
     let loaded = h.load(entries());
@@ -470,16 +511,25 @@ fn a_host_declares_the_snapshot_writable() {
         )["reason"],
         "Unsupported size or control characters"
     );
-    // The held text changed and the host re-listed the new length: the tag no longer matches.
-    h.call(
-        "texts",
-        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
-    );
+    // The file changed on the machine and the host re-lists its new length: the held text is stale, so the
+    // host re-reads it first, and then the draft's tag no longer matches.
     let moved = h.load(json!({
         "entries": [{ "dir": "", "name": "README.md", "kind": "file", "len": 11 }],
         "writable": true
     }));
     assert_eq!(moved["revision"], 3);
+    assert_eq!(moved["need"], json!(["README.md"]));
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# Draft" })
+        )["error"]["kind"],
+        "need_text"
+    );
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
+    );
     assert_eq!(
         h.call(
             "check_save",
