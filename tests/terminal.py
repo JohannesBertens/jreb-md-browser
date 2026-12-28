@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pexpect
 import pyte
+from pyte.screens import wcwidth
 
 binary = str(Path(sys.argv[1]).resolve())
 terminal_only = "--only" in sys.argv
@@ -37,6 +38,7 @@ class Session:
 
     def wait(self, needle):
         deadline = time.monotonic() + 5
+        screen = None
         while time.monotonic() < deadline:
             try:
                 data = self.p.read_nonblocking(65536, timeout=0.1)
@@ -44,9 +46,29 @@ class Session:
                 self.stream.feed(data)
             except pexpect.TIMEOUT:
                 pass
-            if needle in "\n".join(self.screen.display):
+            screen = self.rendered()
+            if screen is not None and needle in screen:
                 return
-        raise AssertionError(f"No {needle!r}:\n" + "\n".join(self.screen.display))
+        # The deadline still bounds a wait; an unrenderable screen reports the raw tail instead.
+        detail = screen if screen is not None else "screen unrenderable; last output:\n" + self.output[-2000:]
+        raise AssertionError(f"No {needle!r}:\n" + detail)
+
+    def rendered(self):
+        # pyte 0.8.2 cannot render an empty cell that a partially overwritten wide character leaves behind (the
+        # fixture has 東京 and 👩‍💻), and nothing redraws it before the next key, so an empty cell that does not
+        # continue a wide character is filled as the blank it stands for.
+        try:
+            return "\n".join(self.screen.display)
+        except IndexError:
+            for row in self.screen.buffer.values():
+                for x in sorted(row):
+                    previous = row[x - 1].data if x else ""
+                    if row[x].data == "" and not (previous and wcwidth(previous[0]) == 2):
+                        row[x] = row[x]._replace(data=" ")
+            try:
+                return "\n".join(self.screen.display)
+            except IndexError:
+                return None
 
     def key(self, text, expect):
         self.p.send(text)
