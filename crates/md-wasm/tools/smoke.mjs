@@ -147,6 +147,25 @@ check('graph', graph.nodes?.length === 2 && graph.nodes[0].display === 'fixtures
 const dest = call(h, 'resolve', { file: 'README.md', raw: 'notes/Guide#Setup-1', wiki: true })
 check('resolve', dest.kind === 'Local' && dest.file === 'notes/Guide.md' && dest.fragment === 'setup-1', JSON.stringify(dest))
 
+// A host declares the library writable; the core runs the editing checks and the host writes.
+const w = e.mdx_open()
+load(w, { ...listing, writable: true })
+call(w, 'texts', texts())
+const draft = call(w, 'draft', { file: 'README.md' })
+check(
+  'writableDraft',
+  draft.text === notes.find((f) => f.file === 'README.md').text && typeof draft.tag === 'string' && draft.crlf === false,
+  JSON.stringify(draft).slice(0, 160),
+)
+const ok = call(w, 'check_save', { file: 'README.md', tag: draft.tag, text: draft.text })
+const refused = call(w, 'check_save', { file: 'README.md', tag: draft.tag, text: '# Draft\r\n' })
+check('writableCheckSave', ok.ok === true && refused.ok === false && refused.reason === 'Use LF in drafts', JSON.stringify([ok, refused]))
+e.mdx_drop(w)
+check(
+  'readOnlyUnsupported',
+  call(h, 'draft', { file: 'README.md' }).error?.kind === 'unsupported' &&
+    call(h, 'check_save', { file: 'README.md', tag: '"x"', text: 'y' }).error?.kind === 'unsupported',
+)
 check('missingIsError', call(h, 'document', { file: 'missing.md' }).error?.kind === 'not_found')
 check('unknownMethod', call(h, 'nope', {}).error?.kind === 'invalid')
 // wasm32 has no unwinding: a panic aborts the instance with a trap, which the host maps to `panic`. The handle it

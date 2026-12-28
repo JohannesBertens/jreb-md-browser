@@ -93,7 +93,7 @@ jobs:
       - name: Lint the core and the ABI for the wasm target
         run: cargo clippy --target wasm32-unknown-unknown --profile wasm --locked -p reader-core -p md-wasm --no-default-features -- -D warnings
       - name: Install wasm-opt (binaryen needs cmake and a C++ compiler; rust-cache keeps ~/.cargo/bin)
-        run: cargo install wasm-opt --locked
+        run: command -v wasm-opt >/dev/null || cargo install wasm-opt --locked
       - name: Build, tune, vendor and smoke-test md_wasm.wasm
         run: bash packaging/wasm.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -10,7 +10,8 @@ publish = false
 [profile.release]
 strip = true
 
-# The wasm artifact of md-wasm for the plugin (packaging/wasm.sh): small, with unwinding for catch_unwind.
+# The wasm artifact of md-wasm for the plugin (packaging/wasm.sh): small. The wasm32 target aborts on a panic,
+# so mdx_call isolates a trapping handle instead of relying on catch_unwind.
 [profile.wasm]
 inherits = "release"
 lto = true

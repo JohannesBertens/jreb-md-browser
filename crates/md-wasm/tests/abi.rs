@@ -411,6 +411,91 @@ fn version_matches_the_crate() {
 }
 
 #[test]
+fn a_host_declares_the_snapshot_writable() {
+    // Read-only by default: the editing rules cannot even start.
+    let h = Handle::open();
+    h.load(json!({ "entries": [{ "dir": "", "name": "README.md", "kind": "file", "len": 7 }] }));
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Title" }] }),
+    );
+    assert_eq!(
+        h.call("draft", json!({ "file": "README.md" }))["error"]["kind"],
+        "unsupported"
+    );
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": "\"x\"", "text": "y" })
+        )["error"]["kind"],
+        "unsupported"
+    );
+    // Writable: the checks run, the host writes.
+    let loaded = h.load(json!({
+        "entries": [{ "dir": "", "name": "README.md", "kind": "file", "len": 7 }],
+        "writable": true
+    }));
+    assert_eq!(loaded["revision"], 2, "the entries did not change");
+    let draft = h.call("draft", json!({ "file": "README.md" }));
+    assert_eq!(
+        draft,
+        json!({ "text": "# Title", "tag": draft["tag"], "crlf": false })
+    );
+    let tag = draft["tag"].as_str().unwrap();
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# Title" })
+        ),
+        json!({ "ok": true })
+    );
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# Draft" })
+        ),
+        json!({ "ok": true })
+    );
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# Draft\r\n" })
+        )["reason"],
+        "Use LF in drafts"
+    );
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# \u{1b}" })
+        )["reason"],
+        "Unsupported size or control characters"
+    );
+    // The held text changed and the host re-listed the new length: the tag no longer matches.
+    h.call(
+        "texts",
+        json!({ "files": [{ "file": "README.md", "text": "# Elsewhere" }] }),
+    );
+    let moved = h.load(json!({
+        "entries": [{ "dir": "", "name": "README.md", "kind": "file", "len": 11 }],
+        "writable": true
+    }));
+    assert_eq!(moved["revision"], 3);
+    assert_eq!(
+        h.call(
+            "check_save",
+            json!({ "file": "README.md", "tag": tag, "text": "# Draft" })
+        )["reason"],
+        "File changed on disk"
+    );
+    // A later load without the flag is read-only again.
+    h.load(json!({ "entries": [{ "dir": "", "name": "README.md", "kind": "file", "len": 11 }] }));
+    assert_eq!(
+        h.call("draft", json!({ "file": "README.md" }))["error"]["kind"],
+        "unsupported"
+    );
+}
+
+#[test]
 fn edit_methods_against_a_writable_source() {
     let h = Handle::open();
     h.load(entries());

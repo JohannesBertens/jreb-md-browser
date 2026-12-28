@@ -12,7 +12,7 @@
 //!
 //! | Method | Arguments | Answer |
 //! | --- | --- | --- |
-//! | `load` | `{ entries: [{ dir, name, kind: "dir"\|"file"\|"symlink"|"other", len, modified? }], folder?, budget? }` | `{ revision, files, media, initial, need: [file], needBytes, partial }` |
+//! | `load` | `{ entries: [{ dir, name, kind: "dir"\|"file"\|"symlink"|"other", len, modified? }], folder?, budget?, writable? }` | `{ revision, files, media, initial, need: [file], needBytes, partial }` |
 //! | `texts` | `{ files: [{ file, text, modified? }], failed: [file] }` | `{ revision, indexed, partial }` |
 //! | `document` | `{ file }` (no refresh) | `{ revision, file, source, outline, tree, definitions: [[start, end]], length }`, or `need_text` |
 //! | `catalog` | `{}` | `{ revision, files, media, initial, partial, missing: [file] }` |
@@ -26,9 +26,11 @@
 //! | `version` | `{}` | `{ core, abi }` |
 //!
 //! `dir` is "" for the root and otherwise a path without a trailing `/`; `modified` is milliseconds since the
-//! epoch; `budget` is the bytes of text the host may supply this round (64 MiB by default). `definitions` are the
-//! spans of the footnote definitions, the link reference definitions having been resolved into `Ref` nodes. All
-//! spans, `start`/`end` and `definitions` are bytes of the file's UTF-8.
+//! epoch; `budget` is the bytes of text the host may supply this round (64 MiB by default). `writable` (false by
+//! default) lets the host declare the library writable, so `draft` and `check_save` run their checks; the host
+//! declares it and the host enforces it: every write is the host's own (`save_atomic` stays `Unsupported`).
+//! `definitions` are the spans of the footnote definitions, the link reference definitions having been resolved
+//! into `Ref` nodes. All spans, `start`/`end` and `definitions` are bytes of the file's UTF-8.
 //!
 //! The `tree` of `document` and `preview` is reader-core's `Node` as JSON: `{ kind, span: [a, b], children }` where
 //! `kind` is a string for a childless marker (`Root`, `Paragraph`, `Rule`, `Quote`, `Item`, `Bold`, `Italic`,
@@ -374,6 +376,11 @@ fn load(inst: &mut Instance, args: &Value) -> Answer {
     if let Some(folder) = args.get("folder").and_then(Value::as_str) {
         inst.ws.folder = folder.to_owned();
     }
+    inst.source.set_writable(
+        args.get("writable")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    );
     let budget = number(args, "budget").unwrap_or(BUDGET);
     inst.source.load(entries);
     let catalog = inst.ws.refresh()?;

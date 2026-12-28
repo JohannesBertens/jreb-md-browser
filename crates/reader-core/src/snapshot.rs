@@ -18,6 +18,7 @@ struct State {
     texts: HashMap<String, Arc<str>>,
     failed: HashSet<String>,
     order: Vec<String>,
+    writable: bool,
 }
 // A host may list files alone: the folders on their paths are directories then.
 fn folders(dirs: &mut HashMap<String, HashMap<String, Entry>>) {
@@ -144,6 +145,11 @@ impl SnapshotSource {
             .count()
     }
     /// Whether notes lack text beyond the budget the source was given.
+    /// Lets the host declare the library writable: the editing rules then run (`readonly` answers false);
+    /// the host still performs every write itself.
+    pub fn set_writable(&self, writable: bool) {
+        self.lock().writable = writable;
+    }
     pub fn partial(&self) -> bool {
         self.needed(self.budget).len() < self.needed(usize::MAX).len()
     }
@@ -208,7 +214,11 @@ impl Source for SnapshotSource {
     }
     fn readonly(&self, path: &str) -> io::Result<bool> {
         let _ = path;
-        Err(unsupported())
+        if self.lock().writable {
+            Ok(false)
+        } else {
+            Err(unsupported())
+        }
     }
     fn save_atomic(
         &self,
