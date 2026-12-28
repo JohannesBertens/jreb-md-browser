@@ -19,6 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ids,
@@ -142,7 +143,7 @@ function call<T>(
 	);
 }
 
-/** A request to the asset route for `path` of library `library`, as `who`. */
+/** A request to the asset route for `path` of library `library` as `who`'s token (the page asks by a signed address instead: `signed`). */
 function asset(
 	who: PiRoamPrincipal,
 	library: LibraryId,
@@ -150,8 +151,32 @@ function asset(
 	init: RequestInit = {},
 	workspace: WorkspaceId = pi,
 ): Promise<Response> {
-	const url = `http://127.0.0.1:${t.port}/x/jreb.md-explorer/asset/${library}/${path}?workspace=${workspace}`;
+	const url = `http://127.0.0.1:${t.port}/x/jreb.md-explorer/asset/${workspace}/${library}/${path}`;
 	return fetch(url, { ...init, headers: { authorization: `Bearer ${t.token(who)}`, ...init.headers } });
+}
+
+/** `who` with a sign-in of their own, as the sign-in plugin issues a browser's: the page's principal, whose URL tokens load pictures (a test's bearer token has an id of the test's own, which the sign-in plugin keeps no row of). */
+function signedIn(who: PagePerson): Promise<PiRoamPrincipal> {
+	return t.host.root(async (ctx) => {
+		const { signIn } = await (await ctx.get(SignIns, {})).issue(
+			{
+				person: who.person,
+				name: who.name,
+				provider: "test",
+				subject: `test-${who.person}`,
+				label: "A test's browser",
+				kind: "browser",
+			},
+			ctx,
+		);
+		return { kind: "person", person: who.person, name: who.name, signIn };
+	}, context);
+}
+
+/** The signed address `asset` answers for `who` for `path` of `library`, on the test server's origin. */
+async function signed(who: PagePerson, library: LibraryId, path: string, workspace: WorkspaceId = pi) {
+	const answer = await call<{ url: string; mime: string }>(await signedIn(who), library, "asset", { path }, workspace);
+	return { ...answer, url: new URL(answer.url, `http://127.0.0.1:${t.port}`) };
 }
 
 describe("a library", () => {
@@ -258,22 +283,37 @@ describe("a library", () => {
 		assert.equal(files.truncated, false);
 	});
 
-	it("serves a picture through the asset route with its type, by ranges, and to HEAD", async () => {
+	it("serves a picture through the asset route by a signed address, with its type, by ranges, and to HEAD", async () => {
 		const library = await libraryOf(notes);
-		const whole = await asset(ann, library, "pictures/pixel.png");
+		// The page sets no cookie: `asset` answers the route's address signed for the reader, which loads with no token of its own.
+		const picture = await signed(ann, library, "pictures/pixel.png");
+		assert.equal(picture.mime, "image/png");
+		assert.match(picture.url.pathname, /^\/x\/jreb\.md-explorer\/asset\/[^/]+\/[^/]+\/pictures\/pixel\.png$/);
+		assert.ok(picture.url.searchParams.has("pi-roam-token"), "signed");
+		const whole = await fetch(picture.url);
 		assert.equal(whole.status, 200);
 		assert.equal(whole.headers.get("content-type"), "image/png");
 		assert.equal(whole.headers.get("content-security-policy"), "default-src 'none'; sandbox");
 		assert.deepEqual(Buffer.from(await whole.arrayBuffer()), PNG);
-		const part = await asset(ann, library, "pictures/pixel.png", { headers: { range: "bytes=0-7" } });
+		const part = await fetch(picture.url, { headers: { range: "bytes=0-7" } });
 		assert.equal(part.status, 206);
 		assert.deepEqual(Buffer.from(await part.arrayBuffer()), PNG.subarray(0, 8));
-		const head = await asset(ann, library, "pictures/pixel.png", { method: "HEAD" });
+		const head = await fetch(picture.url, { method: "HEAD" });
 		assert.equal(head.status, 200);
 		assert.equal(head.headers.get("content-length"), String(PNG.length));
+		// The same address without its token is nobody's: the page's sign-in is a token its link carries, never a cookie.
+		const unsigned = new URL(picture.url);
+		unsigned.searchParams.delete("pi-roam-token");
+		assert.equal((await fetch(unsigned)).status, 401);
+		// A request by a token of its own reaches the route too, as an agent's or a test's would.
+		const bearer = await asset(ann, library, "pictures/pixel.png");
+		assert.equal(bearer.status, 200);
+		assert.equal(bearer.headers.get("content-type"), "image/png");
 		// What the core did not catalog is not the library's; dot segments resolve before the route sees them.
 		assert.equal((await asset(ann, library, "expected.json")).status, 404);
 		assert.equal((await asset(ann, library, "../README.md")).status, 403);
+		// A file beside the notes that is no picture is not signed either.
+		await refused(call(ann, library, "asset", { path: "expected.json" }), "invalid", "notMedia");
 	});
 
 	it("refreshes after a change: the revision rises, a new note is there and a changed one is served anew", async () => {
@@ -400,6 +440,7 @@ describe("the machine rule", () => {
 		await refused(call(ben, library, "page", { file: "README.md" }, team), "forbidden", "outsideFolders");
 		await refused(call(ben, library, "search", { q: "guide" }, team), "forbidden", "outsideFolders");
 		assert.equal((await asset(ben, library, "pictures/pixel.png", {}, team)).status, 403);
+		await refused(call(ben, library, "asset", { path: "pictures/pixel.png" }, team), "forbidden", "outsideFolders");
 		// The state is the kind's own: he sees where the library is.
 		await hold(
 			ben,
@@ -437,5 +478,6 @@ describe("the machine rule", () => {
 			/Field guide/,
 		);
 		assert.equal((await asset(ben, library, "pictures/pixel.png", {}, session)).status, 200);
+		assert.equal((await fetch((await signed(ben, library, "pictures/pixel.png", session)).url)).status, 200);
 	});
 });

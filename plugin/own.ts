@@ -1,8 +1,28 @@
 // The plugin's own names its facets share: a note's text by UTF-8 byte offsets, the offsets the core's spans are in
-// (the page draws UTF-16). Not the plugin's API (contract.ts is), so no other plugin imports it.
+// (the page draws UTF-16), and the asset route's address, spelled once for the server's route and its `asset` method (the
+// page never spells it: the method answers an address signed for the reader). Not the plugin's API (contract.ts is), so no
+// other plugin imports it.
+
+import { appendedPath, pathSegments, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { jrebPlugin } from "./plugin.ts";
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
+
+/** The asset route's path, below which a workspace, a library's id and a picture's names go. */
+export const ASSET_PATH = jrebPlugin.route("asset");
+
+/**
+ * The asset route's address of picture `path` (as the core names it, below the library's folder) of library `thing` seen
+ * from `workspace`: what the route serves and what `asset` signs for an hour. The workspace is a path segment, not a query:
+ * a signed address carries the sign-in's token as its one query.
+ */
+export function assetPath(workspace: WorkspaceId, thing: ThingId, path: string): string {
+	const names = pathSegments(appendedPath("/", path) ?? "/");
+	return [ASSET_PATH, workspace, thing, ...names]
+		.map((segment, at) => (at === 0 ? segment : encodeURIComponent(segment)))
+		.join("/");
+}
 
 /**
  * A note's text with its UTF-8 bytes. The core's spans (`start`, `end`, a node's `span`, `definitions`) count bytes of

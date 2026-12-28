@@ -387,12 +387,12 @@ export const Readers = jrebPlugin.local("readers", {
 	},
 });
 
-/** The readers of one library as the kind's object uses them: typed over the local's JSON answers. */
+/** The readers of one library as the kind's object and its route use them: typed over the local's JSON answers, under any context (a route's is cut by its hold's loss). */
 export type ReadersApi = {
 	/** The core's `method` with `args`, the library loaded first when stale. */
-	call<T>(workspace: WorkspaceId, method: string, args: object, ctx: Ctx<PiRoamPrincipal>): Promise<T>;
+	call<T>(workspace: WorkspaceId, method: string, args: object, ctx: Context): Promise<T>;
 	/** Lists and loads the library anew; answers what it holds. */
-	refresh(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<ReadersState>;
+	refresh(workspace: WorkspaceId, ctx: Context): Promise<ReadersState>;
 	/** The catalog as held. */
 	state(): ReadersState;
 };
@@ -400,7 +400,7 @@ export type ReadersApi = {
 /** `ref` as the kind's object uses it. */
 export function readersOf(ref: Reference<typeof Readers>): ReadersApi {
 	return {
-		call: async <T>(workspace: WorkspaceId, method: string, args: object, ctx: Ctx<PiRoamPrincipal>) => {
+		call: async <T>(workspace: WorkspaceId, method: string, args: object, ctx: Context) => {
 			const answer = await ref.call({ workspace, method, args }, ctx);
 			// The ABI's shapes are the caller's to name (lib.rs's table); the kind's methods name them.
 			return answer as T;

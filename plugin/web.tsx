@@ -1,7 +1,8 @@
-// The library on the page: the kind's title and icon, its one view (a placeholder showing the folder and what it holds,
-// until the reading view replaces it), its make form (a folder on a machine, the place's own offered first), its things as `@` mentions, its tools'
-// cards in the transcript, a library among what a project's "+ New" offers, and its texts.
-import { Stack, Text } from "@earendil-works/elanor-react";
+// The library on the page: the kind's title and icon, its one view (the reading view of `library/`: the index, the article,
+// the graph and the source, at its piece of the address), its make form (a folder on a machine, the place's own offered
+// first), its things as `@` mentions, its tools' cards in the transcript, a library among what a project's "+ New" offers,
+// and its texts.
+
 import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
@@ -10,7 +11,6 @@ import {
 	type MakeProps,
 	Recommended,
 	RowList,
-	type ThingViewProps,
 	thingPage,
 	useMakeState,
 	useMessages,
@@ -22,18 +22,26 @@ import { thingMention } from "@earendil-works/pi-roam/v1/web/mentions";
 import { LocationPicker, type LocationPreset, useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useState } from "react";
 import { type LibraryInput, LibraryKind, LibraryView } from "./contract.ts";
+import { LibraryRoute } from "./library/library-route.ts";
+import { LibraryScreen, READ } from "./library/library-screen.tsx";
 import { messages } from "./messages.ts";
 import { libraryToolCards } from "./tool-cards.tsx";
-
-/** What the view reads of the library: where it is and what it holds. */
-const READ = ["folder", "machine", "revision", "fileCount", "initial", "partial"] as const;
 
 export default defineFacet((_host, self) => {
 	thingPage(self, LibraryKind, {
 		title: messages.message("kindTitle"),
 		icon: FolderIcon,
 		make: { component: LibraryMake },
-		views: [{ id: LibraryView, title: messages.message("view"), area: "main", component: LibraryScreen, read: READ }],
+		views: [
+			{
+				id: LibraryView,
+				title: messages.message("view"),
+				area: "main",
+				component: LibraryScreen,
+				route: LibraryRoute,
+				read: READ,
+			},
+		],
 	});
 	// Its things in the composer's "Things here", with the kind's title and icon; the worker expands a mention.
 	thingMention(self, LibraryKind, { title: messages.message("kindTitle"), icon: FolderIcon });
@@ -104,16 +112,3 @@ function usePlaceFolder(workspace: WorkspaceId, pick: (location: Location) => vo
 
 /** What the preset reads of the place the defaults live at: its name. */
 const INFO = ["info"] as const;
-
-/** A library: its folder and what it holds, until the reading view replaces this. */
-function LibraryScreen({ held }: ThingViewProps<typeof LibraryKind, typeof READ>) {
-	const { folder, fileCount, initial, partial } = held.data; // there: the view renders once its hold is ready
-	const { t } = useMessages(messages);
-	return (
-		<Stack data-library="" gap="small">
-			<Text data-library-folder="">{folder}</Text>
-			<Text data-library-count="">{partial ? t("partialCount", fileCount) : t("count", fileCount)}</Text>
-			{initial === undefined ? null : <Text data-library-initial="">{initial}</Text>}
-		</Stack>
-	);
-}

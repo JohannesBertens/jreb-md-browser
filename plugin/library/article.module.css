@@ -1,0 +1,282 @@
+/*
+ * The article (`article.tsx`, `render-node.tsx`, `ref-node.tsx`): its scroller and reading measure, what the plugin draws
+ * itself around Elanor's Markdown components (properties, callouts, footnotes, the hit mark, a picture that can't be seen,
+ * a link the core could not place, a choice among notes), the contents (`outline.tsx`) and the backlinks
+ * (`backlinks.tsx`). Elanor's tokens only. Text opts in to selection here.
+ */
+
+/* The article's scroller: the pane's room, scrolling on its own (its place kept per history entry by the chrome). */
+.article {
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow-y: auto;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* The reading measure: centered, as wide as a text's, with the pane's inset on each side. */
+.measure {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: var(--semantic-dimension-size-max-width-text);
+	margin-inline: auto;
+	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-large);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+}
+
+/* A heading, a hit or a footnote scrolled to lands below the scroller's edge, not under it. */
+.heading,
+.article [data-jreb-hit],
+.article [data-jreb-footnote],
+.article [role="doc-footnote"] {
+	scroll-margin-block-start: var(--semantic-dimension-space-padding-medium);
+}
+
+/* A search hit: a band behind its words, as a comment's selected words are set off. */
+.hit {
+	border-radius: var(--semantic-dimension-radius-small);
+	background-color: var(--semantic-color-background-fill-ghost-warning-hover);
+	color: inherit;
+}
+
+/* An empty anchor: a place to scroll to, taking no room of its own. */
+.anchor {
+	display: inline-block;
+	block-size: 0;
+	inline-size: 0;
+}
+
+/* The front matter's properties before the text: keys and values in the interface's type, a rule under them. */
+.properties {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-large);
+	margin: 0 0 var(--semantic-dimension-space-padding-medium);
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.property {
+	display: contents;
+}
+
+.propertyKey {
+	font-weight: var(--semantic-typography-ui-primary-font-weight);
+	color: var(--semantic-color-text-primary);
+}
+
+.propertyValue {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* A callout: a written label over a subtle ground by its kind (a note blue, a tip green, a warning amber), closed ones
+ * folding their text under the label. */
+.callout {
+	margin-block: var(--semantic-dimension-space-flow-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-inline-start: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-information);
+	border-radius: var(--semantic-dimension-radius-small);
+	background-color: var(--semantic-color-background-fill-ghost-information);
+}
+
+.callout[data-jreb-callout="tip"],
+.callout[data-jreb-callout="success"],
+.callout[data-jreb-callout="check"] {
+	border-inline-start-color: var(--semantic-color-border-positive);
+	background-color: var(--semantic-color-background-fill-ghost-positive);
+}
+
+.callout[data-jreb-callout="warning"],
+.callout[data-jreb-callout="caution"],
+.callout[data-jreb-callout="important"],
+.callout[data-jreb-callout="question"] {
+	border-inline-start-color: var(--semantic-color-border-warning);
+	background-color: var(--semantic-color-background-fill-ghost-warning-hover);
+}
+
+.calloutTitle {
+	margin: 0 0 var(--semantic-dimension-space-gap-x-small);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-typography-ui-primary-font-weight);
+	color: var(--semantic-color-text-primary);
+}
+
+.callout summary.calloutTitle {
+	cursor: pointer;
+}
+
+.callout[data-open] > .calloutTitle {
+	margin-block-end: var(--semantic-dimension-space-gap-small);
+}
+
+/* A definition list from HTML: terms and descriptions in the interface's type. */
+.definitions {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-large);
+	margin: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.definitions dt {
+	font-weight: var(--semantic-typography-ui-primary-font-weight);
+}
+
+.definitions dd {
+	margin: 0;
+}
+
+/* A footnote's reference in the text: its number as a small button. */
+.footnoteRef {
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.footnoteButton {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-link);
+	font: inherit;
+	cursor: pointer;
+}
+
+/* A footnote's definition: its number set off, its text in the interface's type, a way back to the text. */
+.footnote {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin-block-start: var(--semantic-dimension-space-padding-medium);
+	padding-block-start: var(--semantic-dimension-space-padding-small);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.footnoteNumber {
+	font-weight: var(--semantic-typography-ui-primary-font-weight);
+	color: var(--semantic-color-text-primary);
+}
+
+/* A link the core could not place: its text, underlined dotted, in the warning colour. */
+.unresolved {
+	color: var(--semantic-color-text-warning);
+	text-decoration: underline;
+	text-decoration-style: dotted;
+}
+
+/* A short wiki link naming several notes: a button reading as a link, opening the choice. */
+.choice {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-link);
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+/* The choices, in a popover or a sheet: one link per line. */
+.choices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A picture that can't be seen: its description and why, in the interface's type. */
+.missingPicture {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* The contents (`outline.tsx`): one line per heading, nested by level, the current one marked. */
+.outline {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	min-inline-size: 12rem;
+	max-inline-size: var(--semantic-dimension-size-max-width-popover);
+}
+
+.outlineItem {
+	display: flex;
+}
+
+.outlineButton {
+	flex: 1;
+	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.outlineItem[data-level="2"] .outlineButton {
+	padding-inline-start: var(--semantic-dimension-space-padding-medium);
+}
+
+.outlineItem[data-level="3"] .outlineButton {
+	padding-inline-start: var(--semantic-dimension-space-padding-large);
+}
+
+.outlineItem[data-level="4"] .outlineButton,
+.outlineItem[data-level="5"] .outlineButton,
+.outlineItem[data-level="6"] .outlineButton {
+	padding-inline-start: var(--semantic-dimension-space-padding-x-large);
+}
+
+@media (hover: hover) {
+	.outlineButton:hover {
+		background-color: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.outlineButton[aria-current="true"] {
+	background-color: var(--semantic-color-background-fill-selected);
+	color: var(--semantic-color-text-primary);
+}
+
+.outlineEmpty {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* The backlinks after the article (`backlinks.tsx`): a heading over the notes linking here, each with its excerpt. */
+.backlinks {
+	margin-block-start: var(--semantic-dimension-space-padding-large);
+	padding-block-start: var(--semantic-dimension-space-padding-medium);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	scroll-margin-block-start: var(--semantic-dimension-space-padding-medium);
+}
+
+.backlinksTitle {
+	margin: 0 0 var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-typography-ui-primary-font-weight);
+	color: var(--semantic-color-text-primary);
+}
+
+/* The lines a load takes while it stands: loading, or a refusal's words. */
+.note {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

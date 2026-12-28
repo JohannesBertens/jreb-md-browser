@@ -1,0 +1,139 @@
+/*
+ * The library view's frame (`library-screen.tsx`), the index column (`index-tree.tsx`) with its search (`search.tsx`) and
+ * the source (`raw.tsx`). Elanor's tokens only; the index column keeps the design's 17rem and gives way to the article.
+ */
+
+/* The screen fills its pane: the header stays, the body below it takes the rest; nothing here scrolls but the body's own. */
+.screen {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The header: the title row with the view's buttons; its inset the pane's. */
+.header {
+	flex: none;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+/* The header's buttons: the current one of Raw and Graph marked. */
+.header [data-jreb-action][aria-pressed="true"] {
+	background-color: var(--semantic-color-background-fill-selected);
+	color: var(--semantic-color-text-primary);
+}
+
+/* The library's folder beside the title: one line, cut short with an ellipsis when the row has no room (a phone). */
+.folder {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The body: the index beside the article, the graph or the source. */
+.body {
+	display: flex;
+	flex: 1 1 auto;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+/* The index column: a fixed measure, scrolling on its own. */
+.index {
+	display: flex;
+	flex: 0 0 17rem;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	min-inline-size: 11rem;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	overflow-y: auto;
+	border-inline-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+/* In a drawer (a phone) the index fills it instead of taking a column. */
+.indexInSheet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	overflow-y: auto;
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+
+/* What the index says of the library: how many notes, and whether all are read, in the interface's small type. */
+.indexNote {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* Rows of notes (search results, backlinks): the note's path, under it its excerpt in the small type. */
+.rows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-inline-size: 0;
+}
+
+.rowPath {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rowPath [data-jreb-row-folder] {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.rowExcerpt {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+/* A section's label above rows of results. */
+.rowsTitle {
+	margin: 0 0 var(--semantic-dimension-space-gap-xx-small);
+	font: var(--semantic-typography-ui-label);
+	color: var(--semantic-color-text-secondary);
+}
+
+/* A note's source as it is: kept lines, scrolling across when long, in the code typeface, two columns to a tab. */
+.raw {
+	flex: 1 1 auto;
+	min-block-size: 0;
+	min-inline-size: 0;
+	margin: 0;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	overflow: auto;
+	font: var(--semantic-typography-code-secondary);
+	color: var(--semantic-color-text-primary);
+	white-space: pre;
+	tab-size: 2;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* A faded line while a load stands, or where nothing is shown. */
+.faded {
+	color: var(--semantic-color-text-secondary);
+}
