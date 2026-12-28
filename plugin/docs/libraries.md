@@ -12,7 +12,8 @@ core holds of it. An Editor of a place makes one with **+ New**, whose form pick
 person may use there; at a project, the project's own folder is offered first. The folder must exist and hold at least
 one Markdown note; one without is refused with "This folder holds no Markdown notes." and nothing is made. A library
 made without a machine goes on This device. A library is a content kind: it shows in the rail and as a tab, with no
-home tile or app of its own.
+home tile or app of its own. The plugin needs three of Pi's own plugins, which every Pi has: `pi.environments` (the
+machines), `pi.files` (the machine rule) and `pi.sign-in` (the pictures' addresses).
 
 The core catalogs the Markdown files below the folder: hidden paths, symbolic links and `node_modules` are skipped (the
 server's walk never enters a hidden or `node_modules` folder either), a root `README.md` is the first note shown, and
@@ -37,7 +38,8 @@ the library again. Nothing on disk is touched by reading.
 **Read** is a Viewer's. It gives the library's state and everything a reader asks: `files` (the notes whose path
 matches), `search` (hits across the notes with their byte spans, or with `backlinks` the notes linking to one),
 `graph` (the link graph around a note in a scope), `page` (one note parsed: source, outline, tree and footnote spans),
-`resolve` (where a link leads), `asset` (a picture's place and type, for the page), `refresh`, and the `changed` event.
+`resolve` (where a link leads), `asset` (a picture's signed address and type, for the page), `refresh`, and the
+`changed` event.
 
 **Edit** is a Participant's and gives Read. It adds `draft` (a note's text as it is on disk, with the tag a save hands
 back), `preview` (the page a draft would make) and `save` (writes the draft unless the note changed since the tag was
@@ -80,7 +82,8 @@ is a **byte offset into the note's UTF-8**, not a character or a UTF-16 code uni
 | `outline` | `file` | `{ file, revision, outline: [{ id, text, level, offset }] }`: the headings top to bottom; `id` is the anchor a link names (`file#id`). |
 | `open` | `file`, `heading?`, `hit?` | `{ library, spot }`: where the view shows the page, at a heading (by its id from `outline`) or with a hit marked. It asks the page first, so a heading the note lacks is refused. It shows nothing to the agent. |
 
-No tool edits in 0.1. The kind's `instructions` remind the model that spans are bytes and that `open` is for the person.
+No tool edits in 0.1. The kind's `instructions` remind the model that spans are bytes and that `open` is for the
+person. The view's graph asks `file`, `scope` and `q` only; `expand` is a tool's means.
 
 **Cards.** In the transcript, `open`, `backlinks` and `graph` are rows of their own: the library's card with the note's
 path and **Open in library**, which opens the view at the page (at the heading `open` named). `search` stays in its
@@ -105,8 +108,8 @@ address holds:
 | (nothing) or `~` | The library at its first note (a `README.md` first). |
 | `~/<file>` | The note, as its path below the folder (`~/notes/Guide.md`). |
 | `~/<file>/h/<id>` | The note scrolled to the heading `id` (the `outline`'s). |
-| `~/<file>/hit/<revision>/<start>/<end>` | The note with a search hit marked: the catalog revision it was found at, and its bytes. |
-| `~graph/<file>/<scope>` or `~graph/<file>/<scope>/q/<words>` | The link graph around the note in a scope (`both`, `in`, `out`, `folder`), filtered to the notes whose path contains the words. |
+| `~/<file>/hit/<revision>/<start>/<end>` | The note with the bytes of a search hit marked and scrolled to, when the revision is still the catalog's; found at another revision, the hit may be elsewhere now and is not marked. |
+| `~graph/<file>/<scope>` or `~graph/<file>/<scope>/q/<words>` | The link graph around the note in a scope (`both`, `in`, `out`, `folder`: the tabs **Links**, **Linked from**, **Links to**, **In this folder**), filtered to the notes whose path contains the words; zoom and pan are the view's own, not the address's. |
 | `~raw/<file>` | The note's source as it is on disk. |
 
 A note's path is the core's own: names below the library's folder joined by `/`, each escaped as a full path's segments
@@ -120,12 +123,17 @@ note's piece, and a wiki link naming several notes opens them to pick from.
 ## Pictures
 
 A picture of the library reaches the page through the asset route,
-`/x/jreb.md-explorer/asset/<library>/<path>?workspace=<pi>`: the route holds the library as the person the request is
-signed in as (403 without Read), the kind's `asset` answers only what the core cataloged, with the core's MIME type
-(404 for a file beside the notes that is no attachment), the machine is reached as the server reaches it, and the file
-is opened without following its last component. The answer carries `Content-Security-Policy: default-src 'none'` and
-serves ranges, inline, so an `<img>` in a page loads it as the page's own. A picture elsewhere, or missing, shows its
-description and says why: the page's CSP keeps remote pictures out (see below).
+`/x/jreb.md-explorer/asset/<workspace>/<library>/<path>?pi-roam-token=…`. The page sets no cookie (a reader is signed in
+by a token the link carries), so an `<img>` cannot bring one: the view asks the kind's `asset` for the picture's path
+instead, which checks what the caller reaches (the machine rule) and what the core cataloged, and answers the route's
+address **signed for the reader's sign-in for an hour**, with the core's MIME type; a caller without a sign-in is refused
+with "Sign in to see the library's pictures.". The route itself holds the library as the person the request is signed in
+as (by that token, or by one a request of its own carries), applies the same admission and lookup (403 without Read, 404
+for a file beside the notes that is no attachment), reaches the machine as the server reaches it, and opens the file
+without following its last component. The answer carries `Content-Security-Policy: default-src 'none'` and serves
+ranges, inline. Until the address is in, a picture shows its description; a refusal shows the description and the reason,
+never a broken image. A picture elsewhere, or missing, shows its description and says why: the page's CSP keeps remote
+pictures out (see below).
 
 ## What 0.1 leaves out
 
