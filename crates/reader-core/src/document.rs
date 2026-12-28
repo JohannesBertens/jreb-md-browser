@@ -53,7 +53,7 @@ pub enum Align {
     Center,
     Right,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Reference {
     pub raw: String,
     pub title: String,

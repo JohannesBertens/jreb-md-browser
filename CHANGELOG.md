@@ -3,8 +3,9 @@
 ## Unreleased
 
 - Internal: the core builds for wasm32. File access sits behind a `Source` trait with a local-folder and a host-fed
-  snapshot implementation, so a Pi Roam plugin can use it. `$…$` and `$$…$$` become math nodes that the terminal and
-  browser readers show as the TeX as written; the web reader's HTML rendering moved into the core.
+  snapshot implementation, the document tree serializes to JSON, `$…$` and `$$…$$` become math nodes (shown as the
+  TeX as written), and the web reader's HTML rendering lives in the core. A Pi Roam plugin uses it; the terminal and
+  browser readers behave as before.
 
 ## [v0.7.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.7.0) — 2026-12-28
 

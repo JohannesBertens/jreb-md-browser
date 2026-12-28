@@ -19,6 +19,7 @@ pub(crate) use source::{missing, unsupported};
 pub mod testing;
 #[doc(hidden)]
 pub use testing::MemSource;
+mod tree;
 mod workspace;
 pub use document::*;
 pub use index::*;

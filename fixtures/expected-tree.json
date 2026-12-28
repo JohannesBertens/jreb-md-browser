@@ -1,0 +1,989 @@
+{
+  "README.md": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Field guide"
+            },
+            "span": [
+              2,
+              13
+            ]
+          }
+        ],
+        "kind": {
+          "id": "field-guide",
+          "kind": "Heading",
+          "level": 1,
+          "text": "Field guide"
+        },
+        "span": [
+          0,
+          14
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Read "
+            },
+            "span": [
+              15,
+              20
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "the second setup"
+                },
+                "span": [
+                  42,
+                  58
+                ]
+              }
+            ],
+            "kind": {
+              "dest": {
+                "file": "notes/Guide.md",
+                "fragment": "setup-1",
+                "kind": "Local"
+              },
+              "image": false,
+              "kind": "Ref",
+              "raw": "notes/Guide#Setup-1",
+              "title": "",
+              "width": null,
+              "wiki": true
+            },
+            "span": [
+              20,
+              60
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": " for details."
+            },
+            "span": [
+              60,
+              73
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "hard": false,
+              "kind": "Break"
+            },
+            "span": [
+              73,
+              74
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Try "
+            },
+            "span": [
+              74,
+              78
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "the guide"
+                },
+                "span": [
+                  79,
+                  88
+                ]
+              }
+            ],
+            "kind": {
+              "dest": {
+                "file": "notes/Guide.md",
+                "fragment": "",
+                "kind": "Local"
+              },
+              "image": false,
+              "kind": "Ref",
+              "raw": "notes/Guide.md",
+              "title": "",
+              "width": null,
+              "wiki": false
+            },
+            "span": [
+              78,
+              105
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": " again."
+            },
+            "span": [
+              105,
+              112
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          15,
+          113
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "Try "
+                },
+                "span": [
+                  138,
+                  142
+                ]
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "search"
+                    },
+                    "span": [
+                      144,
+                      150
+                    ]
+                  }
+                ],
+                "kind": "Bold",
+                "span": [
+                  142,
+                  152
+                ]
+              },
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": " and follow a link."
+                },
+                "span": [
+                  152,
+                  171
+                ]
+              }
+            ],
+            "kind": "Paragraph",
+            "span": [
+              116,
+              172
+            ]
+          }
+        ],
+        "kind": {
+          "callout": "tip",
+          "kind": "Callout",
+          "open": false,
+          "title": "Tip — A short tip"
+        },
+        "span": [
+          114,
+          172
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "Asterisk"
+                },
+                "span": [
+                  175,
+                  183
+                ]
+              }
+            ],
+            "kind": "Item",
+            "span": [
+              173,
+              184
+            ]
+          }
+        ],
+        "kind": {
+          "kind": "List",
+          "start": null
+        },
+        "span": [
+          173,
+          184
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "Minus"
+                },
+                "span": [
+                  186,
+                  191
+                ]
+              }
+            ],
+            "kind": "Item",
+            "span": [
+              184,
+              192
+            ]
+          }
+        ],
+        "kind": {
+          "kind": "List",
+          "start": null
+        },
+        "span": [
+          184,
+          192
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "Plus"
+                },
+                "span": [
+                  194,
+                  198
+                ]
+              }
+            ],
+            "kind": "Item",
+            "span": [
+              192,
+              200
+            ]
+          }
+        ],
+        "kind": {
+          "kind": "List",
+          "start": null
+        },
+        "span": [
+          192,
+          200
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "Key"
+                    },
+                    "span": [
+                      202,
+                      205
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  201,
+                  206
+                ]
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "Action"
+                    },
+                    "span": [
+                      208,
+                      214
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  207,
+                  215
+                ]
+              }
+            ],
+            "kind": "Head",
+            "span": [
+              200,
+              217
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "/"
+                    },
+                    "span": [
+                      234,
+                      235
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  233,
+                  236
+                ]
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "Find"
+                    },
+                    "span": [
+                      238,
+                      242
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  237,
+                  243
+                ]
+              }
+            ],
+            "kind": "Row",
+            "span": [
+              232,
+              245
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "o"
+                    },
+                    "span": [
+                      247,
+                      248
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  246,
+                  249
+                ]
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "Outline"
+                    },
+                    "span": [
+                      251,
+                      258
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  250,
+                  259
+                ]
+              }
+            ],
+            "kind": "Row",
+            "span": [
+              245,
+              261
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "b"
+                    },
+                    "span": [
+                      263,
+                      264
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  262,
+                  265
+                ]
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": {
+                      "kind": "Text",
+                      "text": "Backlinks"
+                    },
+                    "span": [
+                      267,
+                      276
+                    ]
+                  }
+                ],
+                "kind": "Cell",
+                "span": [
+                  266,
+                  277
+                ]
+              }
+            ],
+            "kind": "Row",
+            "span": [
+              261,
+              279
+            ]
+          }
+        ],
+        "kind": {
+          "align": [
+            "default",
+            "right"
+          ],
+          "kind": "Table"
+        },
+        "span": [
+          200,
+          279
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Open this folder with "
+            },
+            "span": [
+              280,
+              302
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Code",
+              "text": "md-explorer web"
+            },
+            "span": [
+              302,
+              319
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": " or "
+            },
+            "span": [
+              319,
+              323
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Code",
+              "text": "md-explorer tui"
+            },
+            "span": [
+              323,
+              340
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": ". Both readers follow the link above to the same section. In the terminal, drag over this sentence and choose "
+            },
+            "span": [
+              340,
+              450
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "Copy"
+                },
+                "span": [
+                  452,
+                  456
+                ]
+              }
+            ],
+            "kind": "Bold",
+            "span": [
+              450,
+              458
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "."
+            },
+            "span": [
+              458,
+              459
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          280,
+          460
+        ]
+      }
+    ],
+    "kind": "Root",
+    "span": [
+      0,
+      460
+    ]
+  },
+  "math.md": {
+    "children": [
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Formulas"
+            },
+            "span": [
+              2,
+              10
+            ]
+          }
+        ],
+        "kind": {
+          "id": "formulas",
+          "kind": "Heading",
+          "level": 1,
+          "text": "Formulas"
+        },
+        "span": [
+          0,
+          11
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Euler's identity shows as"
+            },
+            "span": [
+              12,
+              37
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          12,
+          38
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "display": true,
+              "kind": "Math",
+              "text": "\ne^{i\\pi} + 1 = 0\n"
+            },
+            "span": [
+              39,
+              61
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          39,
+          62
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "The readers draw no formula yet and show the TeX as written."
+            },
+            "span": [
+              63,
+              123
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          63,
+          124
+        ]
+      }
+    ],
+    "kind": "Root",
+    "span": [
+      0,
+      124
+    ]
+  },
+  "notes/Guide.md": {
+    "children": [
+      {
+        "children": [],
+        "kind": {
+          "entries": [
+            [
+              "title",
+              "Release notes"
+            ],
+            [
+              "tags",
+              "read, verify"
+            ]
+          ],
+          "kind": "Properties"
+        },
+        "span": [
+          0,
+          50
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Guide"
+            },
+            "span": [
+              53,
+              58
+            ]
+          }
+        ],
+        "kind": {
+          "id": "guide",
+          "kind": "Heading",
+          "level": 1,
+          "text": "Guide"
+        },
+        "span": [
+          51,
+          59
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Setup"
+            },
+            "span": [
+              63,
+              68
+            ]
+          }
+        ],
+        "kind": {
+          "id": "setup",
+          "kind": "Heading",
+          "level": 2,
+          "text": "Setup"
+        },
+        "span": [
+          60,
+          69
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "This Café has 東京 and 👩‍💻."
+            },
+            "span": [
+              70,
+              108
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          70,
+          109
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "flowchart LR\n  Start --> Core[reader-core]\n  Core --> Web[reader-web]\n  Core --> TUI[reader-tui]\n  Web --> Done\n  TUI --> Done\n"
+            },
+            "span": [
+              121,
+              248
+            ]
+          }
+        ],
+        "kind": {
+          "kind": "Fence",
+          "text": "mermaid"
+        },
+        "span": [
+          110,
+          251
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Setup"
+            },
+            "span": [
+              256,
+              261
+            ]
+          }
+        ],
+        "kind": {
+          "id": "setup-1",
+          "kind": "Heading",
+          "level": 2,
+          "text": "Setup"
+        },
+        "span": [
+          253,
+          262
+        ]
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "Second target with a "
+            },
+            "span": [
+              263,
+              284
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "special"
+                },
+                "span": [
+                  286,
+                  293
+                ]
+              }
+            ],
+            "kind": "Bold",
+            "span": [
+              284,
+              295
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": " phrase and AT"
+            },
+            "span": [
+              295,
+              309
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "&"
+            },
+            "span": [
+              309,
+              314
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "kind": "Text",
+              "text": "T."
+            },
+            "span": [
+              314,
+              316
+            ]
+          },
+          {
+            "children": [],
+            "kind": {
+              "hard": false,
+              "kind": "Break"
+            },
+            "span": [
+              316,
+              317
+            ]
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": {
+                  "kind": "Text",
+                  "text": "Return home"
+                },
+                "span": [
+                  318,
+                  329
+                ]
+              }
+            ],
+            "kind": {
+              "dest": {
+                "file": "README.md",
+                "fragment": "",
+                "kind": "Local"
+              },
+              "image": false,
+              "kind": "Ref",
+              "raw": "../README.md",
+              "title": "",
+              "width": null,
+              "wiki": false
+            },
+            "span": [
+              317,
+              344
+            ]
+          }
+        ],
+        "kind": "Paragraph",
+        "span": [
+          263,
+          345
+        ]
+      }
+    ],
+    "kind": "Root",
+    "span": [
+      0,
+      345
+    ]
+  }
+}
