@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## [v0.7.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.7.0) — 2026-12-28
 
+- Edit Markdown on the left with a live preview on the right in wide terminals and browsers. Narrow screens retain a full-width preview toggle.
 - Opt into a built-in terminal and browser Markdown editor with `--edit`. Preview changes, save explicitly and keep conflicting drafts open.
 
 ## [v0.6.0](https://github.com/JohannesBertens/jreb-md-browser/releases/tag/v0.6.0) — 2026-12-27

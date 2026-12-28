@@ -25,7 +25,7 @@ flowchart TD
 | `reader-web` | HTTP routes, HTML generation and embedded browser assets | `lib.rs`, `render.rs` |
 | `reader-tui` | Terminal lifecycle, background work, layout, navigation, selection and media | `lib.rs`, `worker.rs`, `app.rs`, `layout.rs`, `selection.rs`, `diagram.rs`, `media.rs` |
 
-The default Cargo feature `web` includes both adapters. The full command defaults to the TUI when both standard input and output are terminals. Redirected streams, `--lan` or `--no-open` select web mode unless a mode is explicit. With `--no-default-features`, the executable starts in the terminal and excludes the web adapter and browser assets. Both builds accept `tui`. Only web mode accepts `--lan` and `--no-open`.
+The default Cargo feature `web` includes both adapters. The full command defaults to the TUI when both standard input and output are terminals. Redirected streams, `--lan` or `--no-open` select web mode unless a mode is explicit. With `--no-default-features`, the executable starts in the terminal and excludes the web adapter and browser assets. Both builds accept `tui`. Only web mode accepts `--lan`. The full build also supports `tui --no-open` for manual pairing. Both builds accept `--edit` locally.
 
 The executable owns an `Arc<Workspace>`. In the full build it connects the two readers through the terminal’s `Browser` interface. Pressing Ctrl+P (or `w`) starts a loopback service on first use and opens the current file and section. Later handoffs reuse the same service and workspace. Quitting the terminal stops the service. Neither adapter imports the other.
 
@@ -37,6 +37,12 @@ The executable owns an `Arc<Workspace>`. In the full build it connects the two r
 2. `Workspace::read` reads a document against a catalog snapshot. The parser converts pulldown-cmark events into typed nodes with source byte ranges. It handles front matter, callouts, wiki references, bare URLs, HTML conversion and heading IDs. Markdown files over 32 MiB and nesting beyond 128 levels are rejected. The syntax cache holds up to 32 files of at most 256 KiB each.
 3. The resolver turns references into local destinations, external URLs, choices or unresolved targets. For example, `[[guides/Deployment#Rollback|Undo a release]]` supplies a label and a section target. Duplicate headings receive distinct IDs. URL escaping belongs to the web adapter and cell positions belong to the terminal.
 4. Both adapters use `Workspace::asset` for local images. The browser receives image bytes over HTTP. The terminal decodes a bounded preview.
+
+### Editing and preview
+
+`reader-core/src/workspace/edit.rs` controls access to existing Markdown files. The TUI edits a local buffer. The browser loads `web/edit.js` in editing sessions and sends drafts to the loopback server. Both use `Workspace::preview` to parse and resolve the draft without updating the index. The TUI renders a page after a 130 ms pause. The browser waits 180 ms, cancels superseded requests and sanitizes the returned HTML.
+
+`reader-web/src/edit.rs` handles preview with POST and save with PUT at `/~/v2/edit/<path>`. Both require the expected host, origin and session header. Saves require the original version in `If-Match`. A stale version returns 412. The shared writer serializes saves and checks the version again before replacing the file. A save counter lets each reader refresh clean views while editors retain private drafts. See [local editing](Editing.md) for limits and recovery.
 
 ### Search and refresh
 

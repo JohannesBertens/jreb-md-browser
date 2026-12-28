@@ -4,7 +4,7 @@ The five reading features below are available in both native modes of **md-explo
 
 ## What comes next
 
-See [local editing and the optional Vim navigation proposal](Editing.md).
+Version 0.7 adds [local editing](Editing.md) with a live preview and explicit saves. Optional Vim navigation remains a proposal.
 
 These are proposed follow-up checks and improvements. The five sections below describe the shipped behavior they build on.
 

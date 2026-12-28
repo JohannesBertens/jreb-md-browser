@@ -1,5 +1,5 @@
 site_name: md-explorer
-site_description: Install and use the paired Markdown readers for your terminal and browser.
+site_description: Read and edit local Markdown in a paired terminal and browser with live preview.
 site_url: https://johannesbertens.github.io/jreb-md-browser/
 repo_url: https://github.com/JohannesBertens/jreb-md-browser
 edit_uri: ''

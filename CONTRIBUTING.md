@@ -2,6 +2,8 @@
 
 People and coding agents use the same review process. Start with a concrete example of what you want to improve. For a bug, include the smallest Markdown file that reproduces it, the command, expected and actual output, and `md-explorer --version`. Include the terminal or browser version and OS for display issues. Replace private notes, paths and tokens with sample data.
 
+For editing changes, read [Local editing](docs/Editing.md). Test with temporary notes. Cover version conflicts, unchanged file contents, canceled drafts and both split and narrow layouts. Run the paired browser tests to check that navigation preserves drafts.
+
 ## Set up a checkout
 
 Fork the repository for a pull request. Clone your fork, create a branch and follow the [build instructions](README.md#build-from-source). For example, from a clean checkout with stable Rust, Node.js 22+ and npm installed, run the following.

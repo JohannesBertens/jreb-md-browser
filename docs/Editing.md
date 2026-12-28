@@ -1,25 +1,25 @@
 # Local editing
 
-Editing is available in this branch build. The published v0.6.0 reader stays read-only. Follow the [build instructions](../README.md#build-from-source), then start in a trusted folder.
+Editing is opt-in from v0.7.0. [Install md-explorer](../README.md#getting-started), then run one of these commands in a trusted folder.
 
 ```sh
 md-explorer tui --edit
 md-explorer web --edit
 ```
 
-Use either command. Press **Ctrl+P** in the terminal for a paired browser. The browser shares the same editing permission. Without `--edit`, both readers stay read-only. **Raw** and the reader’s **F2** preview always stay read-only.
+Press **Ctrl+P** in the terminal for a paired browser. The browser shares the same editing permission. Without `--edit`, both readers stay read-only. **Raw** and the reader’s **F2** preview always stay read-only.
 
 ## Terminal
 
-Press **e** while reading. Edit the source with the arrow keys, Home, End, Enter and Backspace. Use **Ctrl+Z** and **Ctrl+Y** for undo and redo. **F2** switches to a rendered text preview. Scroll with the arrows or Page Up and Page Down, then press **F2** again to continue writing.
+Press **e** while reading. Edit the source with the arrow keys, Home, End, Enter and Backspace. Use **Ctrl+Z** and **Ctrl+Y** for undo and redo. At 96 columns or wider, the editor shows the source on the left and a live preview on the right. The preview follows the cursor line and updates after a short typing pause. Narrower terminals show source by default. **F2** switches to a full-width rendered text preview. Scroll with the arrows or Page Up and Page Down, then press **F2** again to continue writing.
 
 **Ctrl+S** saves and returns to reading. **Esc** cancels. If the draft changed, press **y** to discard or another key to continue. **Ctrl+G** sends the draft to the terminal clipboard using OSC 52 where supported. Verify the clipboard before discarding a conflicting edit.
 
 ## Browser
 
-Choose **Edit** beside **Raw**. Use **Preview** to check the rendered Markdown and **Source** to continue writing. Save with **Ctrl+S**, **Cmd+S** or **Save**. **Cancel** or **Esc** asks before discarding changes. Preview uses the Rust renderer and the reader’s HTML sanitizer. Interactive links and diagram enhancements are reserved for reading.
+Choose **Edit** beside **Raw**. At 840 pixels or wider, the source appears on the left and the live preview follows its scroll position on the right. Choose **Preview only** for a full-width preview and **Split** to return. Smaller windows switch between **Preview** and **Source**. Save with **Ctrl+S**, **Cmd+S** or **Save**. **Cancel** or **Esc** asks before discarding changes. Preview uses the Rust renderer and the reader’s HTML sanitizer. Interactive links and diagram enhancements are reserved for reading.
 
-An open editor pauses incoming navigation. After saving or canceling, the paired reader follows the latest destination. Visible browser readers check for saves every two seconds. Only saved changes reach the other reader. Reload for edits made outside this session.
+An open editor pauses incoming navigation. After saving or canceling, the paired reader follows the latest destination. Visible browser readers check for saves every two seconds while reading. The terminal checks when it returns to reading. Only saved changes reach the other reader. Reload for edits made outside this session.
 
 If another writer changes the file, the save fails and keeps your draft open. Use **Copy draft**, check the clipboard, then **Reload disk** and reconcile your edits. There is no autosave or crash recovery. Keep backups. Browser close warnings can be unreliable on mobile.
 

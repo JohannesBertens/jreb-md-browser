@@ -51,12 +51,61 @@ export function enable(dialog, index, path, payload, sanitize) {
     edit.title = 'Read only. Check size, permissions and line endings.'
     return
   }
-  const request = (method) =>
+  const request = (method, signal) =>
     fetch('/~/v2/edit/' + path, {
       method,
+      signal,
       headers: { 'X-MD-Edit': index.edit, 'If-Match': payload.tag },
       body: text.value,
     })
+  const pane = find('.draft-preview')
+  const wide = matchMedia('(min-width: 840px)')
+  let timer, pending
+  function follow() {
+    const range = text.scrollHeight - text.clientHeight
+    if (!text.hidden && !pane.hidden)
+      pane.scrollTop =
+        range > 0
+          ? (text.scrollTop / range) * (pane.scrollHeight - pane.clientHeight)
+          : 0
+  }
+  text.onscroll = follow
+  function update(delay) {
+    clearTimeout(timer)
+    pending?.abort()
+    if (pane.hidden || !dialog.open) return
+    timer = setTimeout(async () => {
+      const { signal } = (pending = new AbortController())
+      try {
+        const response = await request('POST', signal)
+        if (!response.ok) throw Error()
+        const html = await response.json()
+        if (!signal.aborted) preview.replaceChildren(sanitize(html))
+      } catch {
+        if (!signal.aborted)
+          preview.textContent = 'Preview unavailable. Your draft is still here.'
+      }
+      if (!signal.aborted) follow()
+    }, delay)
+  }
+  function layout(full) {
+    text.hidden = full
+    pane.hidden = !full && !wide.matches
+    toggle.textContent = full
+      ? wide.matches
+        ? 'Split'
+        : 'Source'
+      : wide.matches
+        ? 'Preview only'
+        : 'Preview'
+    toggle.setAttribute('aria-pressed', String(full))
+    update(0)
+  }
+  wide.onchange = () => layout(false)
+  toggle.onclick = () => {
+    layout(!text.hidden)
+    if (!text.hidden) text.focus()
+  }
   edit.onclick = () => {
     find('strong').textContent = decodeURIComponent(path)
     text.value = original
@@ -64,8 +113,10 @@ export function enable(dialog, index, path, payload, sanitize) {
     text.focus()
     text.setSelectionRange(0, 0)
     text.oninput()
+    layout(false)
   }
   text.oninput = () => {
+    update(180)
     if (dirty()) window.addEventListener('beforeunload', warn)
     else window.removeEventListener('beforeunload', warn)
     status.textContent = dirty() ? 'Unsaved changes' : 'Ctrl+S or ⌘S to save'
@@ -86,31 +137,6 @@ export function enable(dialog, index, path, payload, sanitize) {
     } catch {
       text.select()
       status.textContent = 'Press Ctrl+C or ⌘C to copy'
-    }
-  }
-  toggle.onclick = async () => {
-    if (!preview.hidden) {
-      preview.hidden = true
-      text.hidden = false
-      toggle.textContent = 'Preview'
-      toggle.setAttribute('aria-pressed', 'false')
-      text.focus()
-      return
-    }
-    toggle.disabled = true
-    text.readOnly = true
-    try {
-      const response = await request('POST')
-      if (!response.ok) throw Error()
-      preview.replaceChildren(sanitize(await response.json()))
-      text.hidden = true
-      preview.hidden = false
-      toggle.textContent = 'Source'
-      toggle.setAttribute('aria-pressed', 'true')
-    } catch {
-      status.textContent = 'Preview unavailable. Your draft is still here.'
-    } finally {
-      toggle.disabled = text.readOnly = false
     }
   }
   dialog.onkeydown = (event) => {

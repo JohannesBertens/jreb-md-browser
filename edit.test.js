@@ -73,11 +73,39 @@ test('local editing, conditional saves, preview, discard and conflict recovery',
       '# New 📝\n\n[[Guide]]\n\n<script>alert(1)</script>',
     )
   }
+  await a.waitForSelector('#editor article h1:text("New")')
+  const left = await a.locator('#editor textarea').boundingBox()
+  const right = await a.locator('.draft-preview').boundingBox()
+  assert.ok(left.x + left.width <= right.x && left.y === right.y)
+  assert.ok(await a.locator('#editor textarea').isEditable())
+  assert.ok(await b.locator('.draft-preview').isHidden())
+  await b.click('#preview')
+  await b.waitForSelector('#editor article h1:text("New")')
+  assert.ok(await b.locator('#editor textarea').isHidden())
+  await b.click('#preview')
   await a.click('#preview')
-  await a.waitForSelector('#editor article h1')
+  assert.ok(await a.locator('#editor textarea').isHidden())
   assert.equal(await a.locator('#editor article script').count(), 0)
   assert.equal(await readFile(note, 'utf8'), '# Hello\r\n\r\nold')
   await a.click('#preview')
+  const source = await a.inputValue('#editor textarea')
+  await a.fill('#editor textarea', '# Outdated')
+  await a.fill(
+    '#editor textarea',
+    '# Long draft\n\n' + 'Paragraph\n\n'.repeat(120),
+  )
+  await a.waitForSelector('#editor article h1:text("Long draft")')
+  await a.locator('#editor textarea').evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await a.waitForFunction(
+    () => document.querySelector('.draft-preview').scrollTop > 0,
+  )
+  await a.setViewportSize({ width: 540, height: 720 })
+  await a.locator('.draft-preview').waitFor({ state: 'hidden' })
+  await a.setViewportSize({ width: 1280, height: 720 })
+  await a.waitForSelector('#editor article h1:text("Long draft")')
+  await a.fill('#editor textarea', source)
   await a.press('#editor textarea', 'Control+s')
   await a.waitForSelector('main article h1:text("New")')
   assert.equal(

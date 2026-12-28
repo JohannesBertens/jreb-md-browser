@@ -1,6 +1,6 @@
 # Reader
 
-Mode is Read. Both interfaces are read-only views of the Rust workspace.
+Read is the default. In local editing sessions, place Markdown source on the left and live preview on the right. Keep save and cancel visible. Narrow screens switch between panes.
 
 ## Terminal reader
 

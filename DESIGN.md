@@ -1,6 +1,6 @@
 ---
 name: jreb-md-browser
-description: A local Markdown reader with a linen index and a serif reading column.
+description: A local Markdown reader with a linen index, serif reading column and optional split editor.
 colors:
   ink: "#302a22"
   muted: "#706555"
@@ -136,3 +136,7 @@ Keep panels square. Soften interactive rows and code edges. Use thin outline ico
 ## Reading controls
 
 Keep file and content search above the tree. Use the same gold for keyboard selection and the active file. Show matching parent paths and excerpts in smaller sans text. The path bar holds a compact outline disclosure. Properties precede the article and backlinks follow it. Callouts pair a written label with a subtle blue, green or amber ground. On narrow screens the outline stays within the viewport and the tree starts closed.
+
+## Editing controls
+
+Use a monospace source pane on the left and a rendered preview on the right. Keep the source focused as previews update. At widths below 96 terminal columns or 840 browser pixels, show one pane at a time. Make save, cancel and conflict recovery visible without hiding the draft.

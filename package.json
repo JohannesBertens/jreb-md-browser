@@ -1,7 +1,7 @@
 {
   "name": "jreb-md-browser",
-  "version": "0.6.0",
-  "description": "Read local Markdown in a browser or terminal",
+  "version": "0.7.0",
+  "description": "Read and edit local Markdown in a browser or terminal",
   "type": "module",
   "bin": {
     "md-explorer": "cli.js"
@@ -30,9 +30,9 @@
     "playwright": "^1.66.1"
   },
   "optionalDependencies": {
-    "jreb-md-browser-linux-x64-gnu": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.6.0/jreb-md-browser-linux-x64-gnu-0.6.0.tgz",
-    "jreb-md-browser-darwin-arm64": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.6.0/jreb-md-browser-darwin-arm64-0.6.0.tgz",
-    "jreb-md-browser-darwin-x64": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.6.0/jreb-md-browser-darwin-x64-0.6.0.tgz",
-    "jreb-md-browser-win32-x64": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.6.0/jreb-md-browser-win32-x64-0.6.0.tgz"
+    "jreb-md-browser-linux-x64-gnu": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.7.0/jreb-md-browser-linux-x64-gnu-0.7.0.tgz",
+    "jreb-md-browser-darwin-arm64": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.7.0/jreb-md-browser-darwin-arm64-0.7.0.tgz",
+    "jreb-md-browser-darwin-x64": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.7.0/jreb-md-browser-darwin-x64-0.7.0.tgz",
+    "jreb-md-browser-win32-x64": "https://github.com/JohannesBertens/jreb-md-browser/releases/download/v0.7.0/jreb-md-browser-win32-x64-0.7.0.tgz"
   }
 }

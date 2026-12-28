@@ -297,17 +297,31 @@ with tempfile.TemporaryDirectory() as d:
     s = Session(d, args=["tui", "--edit"])
     s.wait("Original")
     s.key("e", "Editing README.md")
+    s.wait("Preview")
+    assert "Original" in "\n".join(row[53:] for row in s.screen.display)
     s.key("q", "q# Original")
+    def preview_contains(value):
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            s.wait("Editing README.md")
+            if value in "\n".join(row[53:] for row in s.screen.display):
+                return
+        raise AssertionError("\n".join(s.screen.display))
+    preview_contains("q# Original")
     s.key("\x1a", "1 # Original")
+    preview_contains("Original")
     s.key("\x19", "q# Original")
     s.key("\033", "Discard changes?")
     s.key("y", "e edit")
     assert note.read_bytes() == b"# Original\r\n\r\nTail"
     s.key("e", "Editing README.md")
     s.key("\033[200~## Café\n\n\033[201~", "## Café")
+    preview_contains("Café")
+    assert note.read_bytes() == b"# Original\r\n\r\nTail"
     s.key("\033OQ", "Preview README.md")
     s.p.setwinsize(25, 82)
     s.key("\033", "Editing README.md")
+    assert "Preview" not in s.screen.display[0]
     s.key("\x13", "e edit")
     assert note.read_bytes() == "## Café\r\n\r\n# Original\r\n\r\nTail".encode()
     s.key("e", "Editing README.md")

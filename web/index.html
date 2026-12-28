@@ -110,8 +110,17 @@
           <button id="cancel-edit">Cancel</button>
           <button id="save" aria-keyshortcuts="Control+s Meta+s">Save</button>
         </div>
-        <textarea aria-label="Markdown source" spellcheck="false"></textarea>
-        <article inert hidden></article>
+        <div class="edit-panes">
+          <textarea aria-label="Markdown source" spellcheck="false"></textarea>
+          <div
+            class="draft-preview"
+            role="region"
+            aria-label="Markdown preview"
+            tabindex="0"
+          >
+            <article inert></article>
+          </div>
+        </div>
         <small role="status"></small>
         <div class="edit-tools">
           <button hidden id="copy-draft">Copy draft</button>

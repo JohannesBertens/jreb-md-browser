@@ -301,8 +301,8 @@ impl<'a> App<'a> {
         self.left = 0;
     }
     pub fn update(&mut self) -> bool {
-        if self.editor.is_some() {
-            return false;
+        if let Some(editor) = &self.editor {
+            return editor.ready();
         }
         if self.saves != self.ws.saves()
             && self.pending.is_none()

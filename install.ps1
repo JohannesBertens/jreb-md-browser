@@ -8,7 +8,7 @@ param([string]$Tag = 'latest')
     $base = 'https://github.com/JohannesBertens/jreb-md-browser/releases'
     if ($Tag -eq 'latest') { $base += '/latest/download' }
     elseif ($Tag -match '^v\d+\.\d+\.\d+$') { $base += "/download/$Tag" }
-    else { throw 'Expected a release tag such as v0.6.0' }
+    else { throw 'Expected a release tag such as v0.7.0' }
 
     $bin = $env:MD_EXPLORER_INSTALL_DIR
     if (!$bin) { $bin = Join-Path $env:LOCALAPPDATA 'Programs\md-explorer' }

@@ -14,5 +14,5 @@ The suite checks diffs, workflows, shell scripts, documentation, formatting, Cli
 
 - Read CONTRIBUTING.md and docs/Architecture.md for the component map. Keep Markdown interpretation and file restrictions in reader-core. Keep JavaScript focused on browser interaction and launching the packaged executable.
 - Keep the terminal-only build working without Node.js. Do not fetch remote images in the terminal or emit untrusted control sequences.
-- Use synthetic fixtures. Do not commit generated output, credentials or private notes. Keep the reader read-only unless explicitly tasked with implementing editing.
+- Use synthetic fixtures. Do not commit generated output, credentials or private notes. Keep reading read-only by default. Restrict writes to explicit local `--edit` sessions and use the shared save path in reader-core. Test conflicts and draft preservation in both readers.
 - Routine GitHub checks cover Linux. Use the manual native workflow for cross-platform previews. See docs/Releasing.md for releases.
