@@ -132,8 +132,8 @@ export const LibraryKind = jrebPlugin.thing("library", {
 		page: method(obj({ file: str() }), Page),
 		/** Where a link written `raw` from `file` leads. */
 		resolve: method(obj({ file: str(), raw: str() }), Destination),
-		/** A picture of the library by its relative path: where it is on the machine and its type, for the asset route. */
-		asset: method(obj({ path: str() }), obj({ real: str(), mime: str() })),
+		/** A picture of the library by its relative path: the asset route's address signed for the caller (an hour; the page sets no cookie, so a signed address is how a picture loads), and its type. */
+		asset: method(obj({ path: str() }), obj({ url: str(), mime: str() })),
 		/** Lists the folder anew and reloads what changed. */
 		refresh: method(obj({}), obj({ revision: int(), fileCount: int(), partial: bool() })),
 		/** The note's text as it is on disk, with the tag a save hands back. */

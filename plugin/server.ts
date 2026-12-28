@@ -43,6 +43,7 @@ import {
 	placedLocation,
 } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
+import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { LibraryKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import {
@@ -59,6 +60,7 @@ import {
 	serveReaders,
 	writeText,
 } from "./own.server.ts";
+import { ASSET_PATH, assetPath } from "./own.ts";
 import { jrebPlugin } from "./plugin.ts";
 
 /** A file opened for positional reads on a machine. */
@@ -74,6 +76,7 @@ export default defineFacet((host) => {
 		values: [Record],
 		implement: ({ thing, workspace, caller, self }) => {
 			const things = self.get(Things, {});
+			const signIns = self.get(SignIns, {});
 			const keep = self.registry(MachineConnections);
 			const record = Record.at(self, thing);
 			const held = self.get(Readers, { library: thing });
@@ -109,13 +112,22 @@ export default defineFacet((host) => {
 				page: ({ file }, ctx) => ask("document", { file }, ctx),
 				resolve: ({ file, raw }, ctx) => ask("resolve", { file, raw }, ctx),
 				asset: async ({ path }, ctx) => {
-					const place = where();
 					const catalog = await ask<CatalogAnswer>("catalog", {}, ctx);
 					const mime = mimeOf(path);
 					// Only what the core cataloged is the library's to serve: a file beside the notes that is no picture is not.
 					if (mime === undefined || !catalog.media.includes(path)) throw invalidAsset(path);
-					// A placed folder is a full path in its machine's spelling, so it has rules to join by.
-					return { real: appendedPath(place.folder, path)!, mime };
+					// The page sets no cookie (a reader is signed in by a token its link carries), so a picture loads by an address
+					// signed for the reader's sign-in, as Files' downloads and the HTML widgets' frames do.
+					const { principal } = ctx;
+					if (principal?.kind !== "person" || principal.signIn === undefined)
+						throw forbidden("jreb.md-explorer: a picture needs a sign-in", {
+							message: messages.message("noSignIn"),
+						});
+					const { url } = await signIns.urlToken(
+						{ signIn: principal.signIn, path: assetPath(workspace, thing, path), lasts: "hour" },
+						ctx,
+					);
+					return { url, mime };
 				},
 				refresh: async (_args, ctx) => {
 					await checkReach(things, keep.value, workspace, where(), caller, ctx);
@@ -206,9 +218,6 @@ async function thisDevice(ctx: Ctx<PiRoamPrincipal>): Promise<MachineId> {
 // ---------------------------------------------------------------------------------------------
 // The asset route
 
-/** The asset route (`/x/jreb.md-explorer/asset/<thing>/<path…>`): a picture of library `:thing` at `*path` below its folder, in the workspace `?workspace=` names, for the person the request is signed in as. */
-const ASSET_PATH = jrebPlugin.route("asset");
-
 /** A picture's own CSP: nothing in it loads from anywhere (an inline answer's adds `sandbox`, so nothing in it runs). */
 const ASSET_CSP = "default-src 'none'";
 
@@ -219,7 +228,9 @@ function serveAssets(host: FacetHost<PiRoamPrincipal>): void {
 		const keep = self.registry(MachineConnections);
 		self.contribute(Http, {
 			routes: {
-				[`GET ${ASSET_PATH}/:thing/*`]: { handler: (request, ctx) => asset(request, things, keep.value, ctx) },
+				[`GET ${ASSET_PATH}/:workspace/:thing/*`]: {
+					handler: (request, ctx) => asset(request, things, keep.value, ctx),
+				},
 			},
 		});
 	});
@@ -227,9 +238,10 @@ function serveAssets(host: FacetHost<PiRoamPrincipal>): void {
 
 /**
  * The answer to a request for a picture: its bytes with ranges, shown inline. The library is held as the person the
- * request is signed in as (admission applies; 403 without `read`), its `asset` checks the path (404 for what is not
- * the library's), the machine is reached as the server and the file opened without following its last component. The
- * hold's loss ends the reads; the request's end closes the file and lets go of the hold.
+ * request is signed in as (a signed address, or a token the request carries; admission applies; 403 without `read`),
+ * its `asset` checks the path (404 for what is not the library's) and names its type, the file is the library's folder
+ * joined with the path (the hold's `folder`, placed as the machine spells it), reached as the server and opened without
+ * following its last component. The hold's loss ends the reads; the request's end closes the file and lets go of the hold.
  */
 async function asset(
 	request: HttpRequest,
@@ -237,16 +249,11 @@ async function asset(
 	keep: MachineKeep,
 	ctx: Ctx,
 ): Promise<HttpResponse> {
-	const { thing: named, "*": names } = request.params;
-	const workspace = request.query.get("workspace");
+	const { workspace: namedWorkspace, thing: named, "*": names } = request.params;
 	// The address is the trust boundary: each id checked against its brand's schema before it is one.
-	if (
-		workspace === null ||
-		checkValue(ThingId, named) !== undefined ||
-		checkValue(WorkspaceId, workspace) !== undefined
-	) {
+	if (checkValue(ThingId, named) !== undefined || checkValue(WorkspaceId, namedWorkspace) !== undefined)
 		return { kind: "error", status: 400 };
-	}
+	const workspace = namedWorkspace;
 	const at = { workspace, thing: named } as { workspace: WorkspaceId; thing: ThingId };
 	let library: Reference<typeof LibraryKind.contract>;
 	try {
@@ -269,11 +276,19 @@ async function asset(
 		// Without `read` there is no `asset` on the hold: 403, as a member withheld.
 		const assetMember = library.asset;
 		const machineOf = library.machine;
-		if (assetMember === undefined || machineOf === undefined) {
+		const folder = library.folder?.value;
+		if (assetMember === undefined || machineOf === undefined || folder === undefined) {
 			release();
 			return { kind: "error", status: 403 };
 		}
-		const { real, mime } = await assetMember({ path: names ?? "" }, working);
+		const path = names ?? "";
+		const { mime } = await assetMember({ path }, working);
+		// The method signed the address it answered; the file is where the hold says the library is.
+		const real = appendedPath(folder, path);
+		if (real === undefined) {
+			release();
+			return { kind: "error", status: 404 };
+		}
 		const machine = await reachedMachine(things, keep, at.workspace, machineOf.value, working);
 		const opened = await machine.env.openBinaryReader(real, { noFollow: true }, working);
 		if (!opened.ok) {
