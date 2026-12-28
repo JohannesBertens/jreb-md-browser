@@ -12,10 +12,10 @@
 //!
 //! | Method | Arguments | Answer |
 //! | --- | --- | --- |
-//! | `load` | `{ entries: [{ dir, name, kind: "dir"\|"file"\|"symlink"|"other", len, modified? }], folder?, budget?, writable? }` | `{ revision, files, media, initial, need: [file], needBytes, partial }` |
+//! | `load` | `{ entries: [{ dir, name, kind: "dir"\|"file"\|"symlink"|"other", len, modified? }], folder?, budget?, writable? }` | `{ revision, files, media: [{ file, mime }], initial, need: [file], needBytes, partial }` |
 //! | `texts` | `{ files: [{ file, text, modified? }], failed: [file] }` | `{ revision, indexed, partial }` |
 //! | `document` | `{ file }` (no refresh) | `{ revision, file, source, outline, tree, definitions: [[start, end]], length }`, or `need_text` |
-//! | `catalog` | `{}` | `{ revision, files, media, initial, partial, missing: [file] }` |
+//! | `catalog` | `{}` | `{ revision, files, media: [{ file, mime }], initial, partial, missing: [file] }` |
 //! | `files` | `{ q }` | `{ results: [{ file }], truncated }` |
 //! | `search` | `{ q, backlinks?: file }` | `{ results: [{ file, excerpt, start, end, revision }], truncated, skipped: [file], partial, missing: [file], revision }` |
 //! | `graph` | `{ file?, scope?: "both"\|"in"\|"out"\|"folder", q?, expand?: [file] }` | `{ nodes, edges: [[from, to]], visible_edges, hidden, skipped }` |
@@ -29,7 +29,8 @@
 //! epoch; `budget` is the bytes of text the host may supply this round (64 MiB by default). `writable` (false by
 //! default) lets the host declare the library writable, so `draft` and `check_save` run their checks; the host
 //! declares it and the host enforces it: every write is the host's own (`save_atomic` stays `Unsupported`).
-//! A re-`load` that changes an entry drops its held
+//! `media` carries each attachment's MIME type from the core's own table (a deliberate change from C2's
+//! `media: [file]`, so no host mirrors the core's file rules). A re-`load` that changes an entry drops its held
 //! text: the note returns in `need` and `document` answers `need_text` until the host supplies it again.
 //! `definitions` are the spans of the footnote definitions, the link reference definitions having been resolved
 //! into `Ref` nodes. All spans, `start`/`end` and `definitions` are bytes of the file's UTF-8.
@@ -56,7 +57,7 @@
 //! an in-memory writable source (exercises the edit methods).
 use reader_core::{
     Catalog, Entry, EntryKind, GraphQuery, Kind as NodeKind, MemSource, NEED_TEXT, Scope,
-    SnapshotSource, Source, Workspace,
+    SnapshotSource, Source, Workspace, media,
 };
 use serde_json::{Value, json};
 use std::{
@@ -394,7 +395,7 @@ fn load(inst: &mut Instance, args: &Value) -> Answer {
     Ok(json!({
         "revision": catalog.revision,
         "files": catalog.files,
-        "media": catalog.media,
+        "media": attachments(&catalog),
         "initial": catalog.initial,
         "need": need,
         "needBytes": need_bytes,
@@ -456,11 +457,20 @@ fn catalog(inst: &mut Instance) -> Answer {
     Ok(json!({
         "revision": c.revision,
         "files": c.files,
-        "media": c.media,
+        "media": attachments(&c),
         "initial": c.initial,
         "partial": inst.source.partial(),
         "missing": inst.source.needed(usize::MAX),
     }))
+}
+
+// Each attachment with its type, in catalog order.
+fn attachments(catalog: &Catalog) -> Vec<Value> {
+    catalog
+        .media
+        .iter()
+        .map(|file| json!({ "file": file, "mime": media(file) }))
+        .collect()
 }
 
 fn files(inst: &mut Instance, args: &Value) -> Answer {

@@ -83,9 +83,10 @@ fn notes() -> Vec<(String, String)> {
 }
 
 // The fixture as a host lists and reads it: directory entries, file entries with byte lengths, then the texts.
+// One attachment stands in for the fixture's images, which it has none of.
 fn entries() -> Value {
     let files = notes();
-    let mut list = vec![];
+    let mut list = vec![json!({ "dir": "", "name": "pic.png", "kind": "file", "len": 3 })];
     let mut dirs = std::collections::BTreeSet::new();
     for (path, text) in &files {
         let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
@@ -121,7 +122,10 @@ fn load_catalog_files_graph_search_resolve() {
     );
     assert_eq!(loaded["files"], expected["files"]);
     assert_eq!(loaded["initial"], expected["initial"]);
-    assert_eq!(loaded["media"], json!([]));
+    assert_eq!(
+        loaded["media"],
+        json!([{ "file": "pic.png", "mime": "image/png" }])
+    );
     assert_eq!(
         loaded["need"].as_array().unwrap().len(),
         3,
@@ -131,6 +135,10 @@ fn load_catalog_files_graph_search_resolve() {
     assert_eq!(loaded["needBytes"], total);
     assert!(loaded["partial"] == false || loaded["needBytes"] == total);
     let catalog = h.call("catalog", json!({}));
+    assert_eq!(
+        catalog["media"], loaded["media"],
+        "the media table comes from the core"
+    );
     assert_eq!(catalog["revision"], 2);
     assert_eq!(catalog["missing"], json!([]));
     assert_eq!(catalog["partial"], false);
