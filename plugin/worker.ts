@@ -15,6 +15,7 @@ import {
 	described,
 	int,
 	invalid,
+	num,
 	obj,
 	opt,
 	type Static,
@@ -63,8 +64,9 @@ const NODE = obj({
 	degree: described(int(), "Its links, in and out."),
 	expandable: described(bool(), "True: more nodes hang off it than the plot shows. Pass it in `expand`."),
 	relation: described(str(), 'How it stands to the file asked about: "current", "in", "out", "both" or "folder".'),
-	x: described(int(), "Its place on the plot."),
-	y: described(int(), "Its place on the plot."),
+	// Numbers, not integers: the core's layout puts the note asked about at the center and the others around it, off the axes as soon as there are three (the fixtures' two lie at 0 and 1).
+	x: described(num(), "Its place on the plot."),
+	y: described(num(), "Its place on the plot."),
 });
 
 /** The graph (`contract.ts`'s `Graph`), each field said. */

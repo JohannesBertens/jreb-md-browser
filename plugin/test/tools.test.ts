@@ -4,7 +4,7 @@
 // tool with what they may do. The installed names (`tool-names.ts`) are the declaration's, and the agent's tool
 // inventory carries them.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -212,6 +212,27 @@ describe("a tool's answer", () => {
 			[1, 0],
 		]);
 		assert.equal(graph.visible_edges, 2);
+	});
+
+	it("graph: a node's place is a number, off the axes once there are three notes", async () => {
+		// The core's layout puts the note asked about at the center and the others around it: with a third note a place is
+		// no integer, and the answer must still pass the tool's schema (an integer schema refused it on a real Pi).
+		const third = await realpath(await mkdtemp(join(tmpdir(), "jreb-graph-")));
+		await cp(FIXTURES, third, { recursive: true });
+		await writeFile(join(third, "notes", "Third.md"), "# Third\n\nBack [home](../README.md).\n");
+		const made = await libraryOf(third, h.workspace);
+		const graph = await run<{ nodes: { file: string; x: number; y: number }[] }>(
+			`return await tools.${GRAPH_TOOL}({ library: ${JSON.stringify(made)}, file: "README.md" });`,
+		);
+		assert.deepEqual(
+			graph.nodes.map(({ file }) => file),
+			["README.md", "notes/Guide.md", "notes/Third.md"],
+		);
+		assert.ok(
+			graph.nodes.some(({ x, y }) => !Number.isInteger(x) || !Number.isInteger(y)),
+			"a place off the axes",
+		);
+		await rm(third, { recursive: true, force: true });
 	});
 
 	it("outline: a note's headings with their ids and byte offsets", async () => {
