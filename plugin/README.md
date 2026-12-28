@@ -1,6 +1,22 @@
 # Markdown libraries
 
-Markdown libraries: read a folder of notes with wiki links, backlinks and a link graph, and let agents search it.
+A **Markdown library** is a folder of notes on one of your machines, read in Pi Roam: the folder's tree, each note as a
+page with its outline, wiki links, backlinks, the link graph around a note and search over the text. The Markdown core
+of [md-explorer](https://github.com/JohannesBertens/jreb-md-browser) runs as WebAssembly on the Pi's server, so the
+machine holding the notes installs nothing. Make a library with **+ New** at a place (a project's own folder is offered
+first) or with the make form's folder picker; the folder must hold at least one note. **Read** (a Viewer's) shows the
+library and lets agents search it; **Edit** (a Participant's) also gives the `draft`, `preview` and `save` methods, which
+no view or tool uses in 0.1. Your agents get `files`, `search`, `backlinks`, `graph`, `outline` and `open` as
+`jreb__md_explorer__library__<verb>`, with cards in the transcript: **Open in library** on `open`, `backlinks` and
+`graph` shows the note beside the conversation. A library mentioned with `@` expands to where it is and the notes it
+holds. The view's address names a page (`~/notes/Guide.md`, at a heading `…/h/<id>` or at a
+search hit `…/hit/<revision>/<start>/<end>`), a note's graph (`~graph/<file>/<scope>/q/<words>`) and its source
+(`~raw/<file>`). [docs/libraries.md](docs/libraries.md) has the rest: the ticks, the machine rule, each tool's answer,
+the address pieces, pictures, and what 0.1 leaves out.
+
+Install it from its folder (`pi-roam plugin install <folder>`), from npm (`pi-roam plugin install npm:jreb-md-explorer`)
+or with **Add plugin** on the Plugins page. It needs Pi Roam 1.12 or later on the Pi and nothing on the machine that
+holds the notes.
 
 ## Develop
 
@@ -14,5 +30,10 @@ npm run test:page
 
 `npm run test:page` runs the page's component tests in a real browser, from a copy of the plugin without its
 `node_modules` (a server refuses to build a plugin that has the API under its own `node_modules`): it needs Chrome or
-Chromium (`CHROMIUM_BIN` names one it doesn't find by itself). The same copy is what the server and worker tests
-build (`test/subject.ts`).
+Chromium (`CHROMIUM_BIN` names one it doesn't find by itself), as does the hot-swap test under `npm test`. The same
+copy is what the server and worker tests build (`test/subject.ts`).
+
+The plugin ships the Markdown core as `vendor/md_wasm.wasm`, built from `crates/md-wasm` of the repository by
+`packaging/wasm.sh` (locally) or by the `wasm` job of the repository's workflow (for a release); `vendor/wasm.json`
+records the core's version, the ABI's and the module's SHA-256, and `vendor/NOTICES.txt` the crates in it. The
+repository's `docs/Architecture.md` says how the server feeds it.

@@ -6,6 +6,11 @@
 		"pi-roam-plugin"
 	],
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/JohannesBertens/jreb-md-browser.git",
+		"directory": "plugin"
+	},
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
