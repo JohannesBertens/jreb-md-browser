@@ -15,7 +15,8 @@
   by their ids, callouts, tables, code, formulas and Mermaid through the page's engines, task lists, footnotes), links by
   the destinations the core resolved (a wiki link naming several notes asks first), pictures by their signed addresses;
   the contents following the scroll; backlinks after the text; the link graph around a note (scope, filter, zoom and
-  pan, a list beside the plot); the note's source. The piece of the address names a page at a heading or a search hit
+  pan, a list beside the plot); the note's source. The article is in the UI typeface throughout (headings too); code
+  keeps its own. The piece of the address names a page at a heading or a search hit
   (`~/<note>/h/<id>`, `~/<note>/hit/<revision>/<start>/<end>`), the graph (`~graph/<note>/<scope>/q/<words>`) or the
   source (`~raw/<note>`).
 - The agents' tools over a library, behind code mode as `md_explorer__library__<verb>`: `files`, `search`,

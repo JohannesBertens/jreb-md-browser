@@ -15,6 +15,22 @@
 	overflow-wrap: anywhere;
 	-webkit-user-select: text;
 	user-select: text;
+	/* The reading column in the UI typeface throughout: code keeps its own family (Elanor's code components). */
+	font-family: var(--semantic-font-family-ui);
+}
+
+/* Elanor's prose root sets the prose text context (its primary and secondary families are the prose one, and its text
+ * components resolve them on each paragraph), and its Markdown sets the prose family on headings; these unlayered rules
+ * win over its layers. The families alone change: sizes and weights stay Elanor's heading and text styles. */
+.article [data-text-context="prose"] {
+	--semantic-typography-primary-font-family: var(--semantic-font-family-ui);
+	--semantic-typography-secondary-font-family: var(--semantic-font-family-ui);
+	--semantic-typography-prose-primary-font-family: var(--semantic-font-family-ui);
+	--semantic-typography-prose-secondary-font-family: var(--semantic-font-family-ui);
+}
+
+.article :is(h1, h2, h3, h4, h5, h6) {
+	font-family: var(--semantic-font-family-ui);
 }
 
 /* The reading measure: centered, as wide as a text's, with the pane's inset on each side. */

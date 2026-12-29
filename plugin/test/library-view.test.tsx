@@ -397,6 +397,30 @@ it("shows the source and scrolls to the backlinks", async () => {
 	}
 });
 
+it("sets the article in the UI typeface throughout", async () => {
+	const { page, remove } = await opened();
+	try {
+		await page.screen.findByRole("heading", { name: "Field guide" });
+		// Elanor's prose root and its headings carry the prose (serif) family: the article overrides both with the UI family.
+		const family = (selector: string) => getComputedStyle(document.querySelector(selector) as Element).fontFamily;
+		const prose = document.createElement("span");
+		prose.style.fontFamily = "var(--semantic-typography-prose-primary-font-family)";
+		document.body.append(prose);
+		const serif = getComputedStyle(prose).fontFamily;
+		prose.remove();
+		const headings = ["h1", "h2"].map((tag) => family(`[data-jreb-article] ${tag}`));
+		const body = family("[data-jreb-article] p");
+		const outside = family("[data-jreb-count]");
+		assert.match(outside, /Niphra Sans/, "the UI family is the page's");
+		assert.notEqual(serif, outside, "the prose family differs");
+		assert.deepEqual(headings, [outside, outside], "the headings are in the UI family");
+		assert.equal(body, outside, "the body is in the UI family");
+		assert.match(family("[data-jreb-article] code"), /Niphra Mono/, "code keeps its family");
+	} finally {
+		await remove();
+	}
+});
+
 it("opens the index as a drawer on a phone", async () => {
 	const { page, remove } = await opened({ viewport: PHONE });
 	try {
