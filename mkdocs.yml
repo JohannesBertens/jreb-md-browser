@@ -18,4 +18,8 @@ nav:
   - Local editing: docs/Editing.md
   - Roadmap: docs/Next steps.md
   - Releasing: docs/Releasing.md
+  - Markdown libraries (Pi Roam plugin):
+      - Overview: plugin/index.md
+      - Reference: plugin/libraries.md
+      - Plugin changelog: plugin/CHANGELOG.md
 extra_css: [reader.css]
