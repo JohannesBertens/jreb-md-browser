@@ -37,6 +37,8 @@ export function RefNode({
 	const to = useSpotHref(drawing.target);
 	const { t } = useMessages(messages);
 	const { dest } = ref;
+	// A preview shows where a link would lead as its text: following it is reading's.
+	if (drawing.links === "inert") return children;
 	const title = ref.title === "" ? undefined : ref.title;
 	if (ref.image && dest.kind !== "Asset") {
 		// A picture from elsewhere (the web, a note, nowhere): the page's CSP or the core keeps it out, so its description

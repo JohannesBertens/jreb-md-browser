@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0]
+
+### Added
+
+- Editing in the view: **Edit** beside **Source** for a Participant opens the note's editor (`~edit/<file>`): the source
+  on the left and its live preview on the right from 840 px of the pane (one pane at a time below, switched by Source
+  and Preview), **Save** (Ctrl+S, Cmd+S) through the kind's `save`, **Cancel** (Esc, asked before a changed draft is
+  dropped), a refused save keeping the draft with **Copy draft**, **Reload disk** and **Keep editing**, a `changed`
+  event said in a line with the draft kept. The draft is the page's (kept in the browser per person and device): moving
+  away from the editor keeps it and the view offers **Resume** and **Discard** until it is saved or dropped. An
+  unchanged save writes nothing (the server compares too); a CRLF paste goes as LF; a file's CRLF are kept on save.
+- `save` refuses with the core's own reason for anything but a change on disk ("The note could not be saved: …").
+
 ## [0.1.0]
 
 ### Added

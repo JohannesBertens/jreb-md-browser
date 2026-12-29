@@ -1,6 +1,6 @@
 {
 	"name": "jreb-md-explorer",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Markdown libraries: read a folder of notes with wiki links, backlinks and a link graph, and let agents search it.",
 	"keywords": [
 		"pi-roam-plugin"

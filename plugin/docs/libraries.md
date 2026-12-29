@@ -3,7 +3,7 @@
 A Markdown library is a folder of Markdown notes on a machine the Pi reaches, read through the Markdown core of
 the md-explorer reader, compiled to WebAssembly and running on the Pi's server. This page is for the people who use one and the
 agents who work in a Pi that has them: what a library is, who may read and edit it, the tools an agent has, how the
-view's address is spelled, how pictures reach the page, and what 0.1 leaves out.
+view's address is spelled, how pictures reach the page, how editing works, and what 0.2 leaves out.
 
 ## What a library is
 
@@ -44,9 +44,11 @@ matches), `search` (hits across the notes with their byte spans, or with `backli
 **Edit** is a Participant's and gives Read. It adds `draft` (a note's text as it is on disk, with the tag a save hands
 back), `preview` (the page a draft would make) and `save` (writes the draft unless the note changed since the tag was
 given). A save lists the folder anew first, so a change on disk is one the core sees, and refuses with "The note changed
-on disk since it was opened. Open it again and apply your change anew."; an accepted save is written atomically (a
-temporary file beside the note, flushed, renamed over it) and the folder is listed anew after it. In 0.1 nothing in the
-view or the tools calls these three: they are there so a later view needs no new contract.
+on disk since it was opened. Copy your draft, reload the file and apply your change anew."; any other reason the core
+gives (a carriage return in the text, the limits below, a control character) is refused with that reason ("The note could
+not be saved: Use LF in drafts."). A save of the file's own text writes nothing. An accepted save is written atomically
+(a temporary file beside the note, flushed, renamed over it) and the folder is listed anew after it, so the view's `changed`
+event brings the saved page. No tool edits: see the tools below.
 
 ## The machine rule
 
@@ -82,8 +84,9 @@ is a **byte offset into the note's UTF-8**, not a character or a UTF-16 code uni
 | `outline` | `file` | `{ file, revision, outline: [{ id, text, level, offset }] }`: the headings top to bottom; `id` is the anchor a link names (`file#id`). |
 | `open` | `file`, `heading?`, `hit?` | `{ library, spot }`: where the view shows the page, at a heading (by its id from `outline`) or with a hit marked. It asks the page first, so a heading the note lacks is refused. It shows nothing to the agent. |
 
-No tool edits in 0.1. The kind's `instructions` remind the model that spans are bytes and that `open` is for the
-person. The view's graph asks `file`, `scope` and `q` only; `expand` is a tool's means.
+No tool edits, by decision: agents edit notes as files themselves through the machine's files (the `pi.files` tools),
+and the library's refresh picks the change up. The kind's `instructions` remind the model that spans are bytes and that
+`open` is for the person. The view's graph asks `file`, `scope` and `q` only; `expand` is a tool's means.
 
 **Cards.** In the transcript, `open`, `backlinks` and `graph` are rows of their own: the library's card with the note's
 path and **Open in library**, which opens the view at the page (at the heading `open` named). `search` stays in its
@@ -111,6 +114,7 @@ address holds:
 | `~/<file>/hit/<revision>/<start>/<end>` | The note with the bytes of a search hit marked and scrolled to, when the revision is still the catalog's; found at another revision, the hit may be elsewhere now and is not marked. |
 | `~graph/<file>/<scope>` or `~graph/<file>/<scope>/q/<words>` | The link graph around the note in a scope (`both`, `in`, `out`, `folder`: the tabs **Links**, **Linked from**, **Links to**, **In this folder**), filtered to the notes whose path contains the words; zoom and pan are the view's own, not the address's. |
 | `~raw/<file>` | The note's source as it is on disk. |
+| `~edit/<file>` | The note's editor (below). |
 
 A note's path is the core's own: names below the library's folder joined by `/`, each escaped as a full path's segments
 are (`%` as `%25`, `\` as `%5C`). The piece is a trust boundary (anything may be typed into an address): a piece that
@@ -135,13 +139,41 @@ ranges, inline. Until the address is in, a picture shows its description; a refu
 never a broken image. A picture elsewhere, or missing, shows its description and says why: the page's CSP keeps remote
 pictures out (see below).
 
-## What 0.1 leaves out
+## Editing
+
+A person with Edit sees **Edit** beside **Source** in the view's title row; the editor opens at `~edit/<file>`. From 840
+pixels of the pane's width the note's source is on the left (the code typeface) and its live preview on the right, drawn
+by the core's `preview` a fifth of a second after the last keystroke and following the source's place (the caret's line,
+or the first visible one); **Preview only** hides the source and **Split** shows both. Below that width (and on a phone)
+one pane shows at a time, switched by **Source** and **Preview**. The source keeps the focus while the preview updates.
+Links in a preview are text, and diagrams are drawn but inert: following a link is reading's.
+
+**Save** (the button, Ctrl+S or Cmd+S) sends the draft through `save` with the tag `draft` gave; the view then returns
+to reading the saved page. A save of the file's own text asks nothing and leaves the editor. A refused save keeps the
+draft open with its words and three ways out: **Copy draft** (the clipboard; the line then says so), **Reload disk**
+(asked first; the file's text as it is now replaces the draft), and **Keep editing**. **Cancel** (the button or Esc)
+asks before a changed draft is dropped, and leaves at once otherwise.
+
+The draft is the page's: it is kept for the library while you move around (a link, Back, the index, a card's **Open in
+library** all leave the editor, and a line under the title row offers **Resume** and **Discard**), kept in the browser
+for the person and the device across reloads, and written to the note only by Save. There is **no autosave and no crash
+recovery** of the note itself: what is not saved is not on disk, and the browser's storage may be cleared; keep backups.
+While a draft is open, a `changed` event (another writer, another session) is said in a line ("The library changed; your
+draft is kept.") and does not replace what the editor shows; a later Save is refused as a conflict. A paste with CRLF
+line endings is taken as LF; a file with CRLF keeps them on save (the line says so). Browser close warnings are not
+relied on.
+
+Only existing, indexed UTF-8 Markdown notes up to 1 MiB, 60,000 lines and 32,000 bytes a line are editable; a draft the
+core refuses (a read-only file, mixed line endings, a symlink, a note past a limit) is said in the editor's place with a
+way back.
+
+## What 0.2 leaves out
 
 - **Remote pictures.** The page's CSP blocks them; a note shows the picture's description with a note saying so. 0.2
   plans an allowlisted proxy route, capped per picture.
 - **The coding rail's action.** "Open as Markdown library" on a project's row waits for the rail's API to allow it;
   a project's **+ New** offering a library first carries the intent.
-- **Editing in the view.** The `edit` tick's methods exist and are served; no view or tool uses them yet.
+- **Agent writes.** No tool edits a note (by decision); agents edit the files themselves.
 - **Watching the folder.** A listing is taken as current for 30 seconds and listed anew on `refresh`; 0.2 plans
   `env.watch` so a change on disk moves the revision by itself.
 - **Page-side graph layout.** The positions (`x`, `y`) come from the core's deterministic layout; the page zooms and

@@ -1,7 +1,7 @@
 // What the view's cases need only Node for (`library.node.ts`, run in the test's process): a library's folder made for a case
 // from the shared fixtures (`fixtures.node.ts`), the plugin's own test notes (`test/notes/`) and a picture, and its removal.
 
-import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fixturesFolder } from "./fixtures.node.ts";
@@ -28,4 +28,16 @@ export async function libraryFolder(): Promise<string> {
 /** Removes a folder `libraryFolder` made. */
 export async function removeFolder(folder: string): Promise<void> {
 	await rm(folder, { recursive: true, force: true });
+}
+
+/** The note `file` of the library folder `folder` as it is on disk: its text and its modification time (ms). */
+export async function noteOnDisk(folder: string, file: string): Promise<{ text: string; mtimeMs: number }> {
+	const at = join(folder, file);
+	const [text, info] = await Promise.all([readFile(at, "utf8"), stat(at)]);
+	return { text, mtimeMs: info.mtimeMs };
+}
+
+/** Writes `text` to the note `file` of the library folder `folder`, as another writer would. */
+export async function writeNote(folder: string, file: string, text: string): Promise<void> {
+	await writeFile(join(folder, file), text);
 }

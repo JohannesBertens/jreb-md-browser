@@ -5,14 +5,17 @@ page with its outline, wiki links, backlinks, the link graph around a note and s
 of the [md-explorer](https://github.com/JohannesBertens/jreb-md-browser) reader runs as WebAssembly on the Pi's server, so the
 machine holding the notes installs nothing. Make a library with **+ New** at a place (a project's own folder is offered
 first) or with the make form's folder picker; the folder must hold at least one note. **Read** (a Viewer's) shows the
-library and lets agents search it; **Edit** (a Participant's) also gives the `draft`, `preview` and `save` methods, which
-no view or tool uses in 0.1. Your agents get `files`, `search`, `backlinks`, `graph`, `outline` and `open` as
-`md_explorer__library__<verb>`, with cards in the transcript: **Open in library** on `open`, `backlinks` and
-`graph` shows the note beside the conversation. A library mentioned with `@` expands to where it is and the notes it
-holds. The view's address names a page (`~/notes/Guide.md`, at a heading `…/h/<id>` or at a
-search hit `…/hit/<revision>/<start>/<end>`), a note's graph (`~graph/<file>/<scope>/q/<words>`) and its source
-(`~raw/<file>`). [docs/libraries.md](docs/libraries.md) has the rest: the ticks, the machine rule, each tool's answer,
-the address pieces, pictures, and what 0.1 leaves out.
+library and lets agents search it; **Edit** (a Participant's) also opens the editor (**Edit** beside **Source**): the
+note's source on the left and its live preview on the right, **Save** (Ctrl+S, Cmd+S) and **Cancel** (Esc), a refused
+save keeping the draft with **Copy draft**, **Reload disk** and keep editing; a draft is kept while you move around and
+offered back until it is saved or discarded. Your agents get `files`, `search`, `backlinks`, `graph`, `outline` and
+`open` as `md_explorer__library__<verb>`, with cards in the transcript: **Open in library** on `open`, `backlinks` and
+`graph` shows the note beside the conversation. There is no agent write tool: agents edit notes as files themselves
+through the machine's files, and the library's refresh picks the change up. A library mentioned with `@` expands to where
+it is and the notes it holds. The view's address names a page (`~/notes/Guide.md`, at a heading `…/h/<id>` or at a
+search hit `…/hit/<revision>/<start>/<end>`), a note's graph (`~graph/<file>/<scope>/q/<words>`), its source
+(`~raw/<file>`) and its editor (`~edit/<file>`). [docs/libraries.md](docs/libraries.md) has the rest: the ticks, the
+machine rule, each tool's answer, the address pieces, pictures, editing, and what 0.2 leaves out.
 
 Install it from its folder (`pi-roam plugin install <folder>`), from npm (`pi-roam plugin install npm:jreb-md-explorer`)
 or with **Add plugin** on the Plugins page. Pi Roam knows the plugin as `md-explorer`; its npm package is

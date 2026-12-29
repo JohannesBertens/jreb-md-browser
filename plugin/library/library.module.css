@@ -34,7 +34,32 @@
 	white-space: nowrap;
 }
 
-/* The body: the index beside the article, the graph or the source. */
+/* The kept drafts under the title row (`draft-banner.tsx`): a line each, with its way back and its way out. */
+.drafts {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	background-color: var(--semantic-color-background-fill-ghost-information);
+}
+
+.draft {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.draftText {
+	margin: 0;
+	margin-inline-end: auto;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* The body: the index beside the article, the graph, the source or the editor. */
 .body {
 	display: flex;
 	flex: 1 1 auto;

@@ -1,18 +1,18 @@
 // The article (`Article`): one note drawn from its page (`render-node.tsx`) in a scroller of its own, its place kept per
 // history entry by the chrome; opened at the heading or the search hit the address names once the page is in (unless the
 // chrome is putting the scroller back where the person left it); following the person's reading, so the contents mark the
-// heading in view; the backlinks after the text (`backlinks.tsx`). The text is drawn once per page (`ArticleBody`,
+// heading in view; the backlinks after the text (`backlinks.tsx`). The text is drawn once per page (`NoteBody`,
 // memoized: scrolling and the contents' mark render the scroller alone). Select all takes the article (`data-selectable`).
 
-import { MarkdownRoot } from "@earendil-works/elanor-markdown/react";
-import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { NoteText } from "../own.ts";
 import type { PageAnswer, Read } from "./answers.ts";
 import styles from "./article.module.css";
 import type { PageAt } from "./library-route.ts";
-import { type ArticleTarget, type Drawing, RenderNode } from "./render-node.tsx";
+import { NoteBody, taskNumbers } from "./note-body.tsx";
+import type { ArticleTarget } from "./render-node.tsx";
 import type { HitSpan } from "./slice.ts";
-import { type TreeNode, treeOf } from "./tree.ts";
+import { treeOf } from "./tree.ts";
 
 /** The key `opened` is written with before a heading's id. */
 const HEADING = "h:";
@@ -52,7 +52,7 @@ export function Article({
 		scroller.current?.querySelector(`[${attribute}="${CSS.escape(to.id)}"]`)?.scrollIntoView({ block: "start" });
 	}, []);
 	const drawing = useMemo(
-		() => ({ text, revision: page.revision, hit, tasks, target, read, scrollTo }),
+		() => ({ text, revision: page.revision, hit, tasks, target, read, links: "live" as const, scrollTo }),
 		[text, page.revision, hit, tasks, target, read, scrollTo],
 	);
 	// The heading in view: the last one above the scroller's first quarter, told as the person scrolls (once a frame).
@@ -130,36 +130,9 @@ export function Article({
 			tabIndex={-1}
 		>
 			<div className={styles.measure}>
-				<ArticleBody drawing={drawing} tree={tree} />
+				<NoteBody drawing={drawing} tree={tree} />
 				{children}
 			</div>
 		</div>
 	);
-}
-
-/** The page's text under Elanor's prose root, drawn once per page, hit and drawing. */
-const ArticleBody = memo(function ArticleBody({
-	tree,
-	drawing,
-}: {
-	readonly tree: TreeNode;
-	readonly drawing: Drawing;
-}) {
-	return (
-		<MarkdownRoot>
-			<RenderNode drawing={drawing} node={tree} />
-		</MarkdownRoot>
-	);
-});
-
-/** The task items' numbers in document order, by their marker's byte (the checkbox components keep state by them). */
-function taskNumbers(tree: TreeNode): ReadonlyMap<number, number> {
-	const numbers = new Map<number, number>();
-	let index = 0;
-	const visit = (node: TreeNode) => {
-		if (typeof node.kind !== "string" && node.kind.kind === "Task") numbers.set(node.span[0], index++);
-		node.children.forEach(visit);
-	};
-	visit(tree);
-	return numbers;
 }

@@ -3,13 +3,16 @@
 // the index beside the article (a drawer on a phone, `useSheet`), or the graph, or the source. The buttons: the index on a
 // phone, Find (the index's search, focused), Contents (the outline in a popover, the heading in view marked), Graph and Raw
 // (the note's other looks, a step each), Backlinks (scrolled to under the article), Open in Files (inside a session: the
-// note beside the conversation, in the File pane). A note's page is loaded per note and catalog revision (`answers.ts`);
-// the article's scroller is the same element at every entry, so the chrome keeps its place on Back.
+// note beside the conversation, in the File pane), and Edit beside Raw for a Participant (the editor of `editor.tsx` at its
+// own piece; a draft kept across moves in `drafts.ts`, offered back by the banner while reading). A note's page is loaded
+// per note and catalog revision (`answers.ts`); the article's scroller is the same element at every entry, so the chrome
+// keeps its place on Back.
 
 import { IconButton } from "@earendil-works/elanor-react";
 import { appendedPath } from "@earendil-works/pi-roam/v1";
 import {
 	CodeIcon,
+	EditIcon,
 	ErrorLine,
 	FolderOpenIcon,
 	LanIcon,
@@ -23,6 +26,7 @@ import {
 	TitleRow,
 	useMessages,
 	useNarrowViewport,
+	usePageSlot,
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
 import { FilePane } from "@earendil-works/pi-roam/v1/web/files";
@@ -35,10 +39,13 @@ import { type Load, type PageAnswer, type Read, useFiles, usePage } from "./answ
 import stylesArticle from "./article.module.css";
 import { Article } from "./article.tsx";
 import { Backlinks } from "./backlinks.tsx";
+import { DraftBanner } from "./draft-banner.tsx";
+import { Drafts, type KeptDraft } from "./drafts.ts";
+import { Editor, type Keep } from "./editor.tsx";
 import { GraphView } from "./graph.tsx";
 import { Index } from "./index-tree.tsx";
 import styles from "./library.module.css";
-import { graphSpot, type PageAt, pageSpot, rawSpot, scopeOf } from "./library-route.ts";
+import { editSpot, graphSpot, type PageAt, pageSpot, rawSpot, scopeOf } from "./library-route.ts";
 import { Outline } from "./outline.tsx";
 import { RawView } from "./raw.tsx";
 import type { ArticleTarget } from "./render-node.ts";
@@ -62,6 +69,7 @@ export function LibraryScreen({
 }: ThingViewProps<typeof LibraryKind, typeof READ, LibrarySpot>) {
 	const { folder, machine, revision, fileCount, initial, partial } = held.data;
 	const read = held.can.read;
+	const edit = held.can.edit;
 	const { t } = useMessages(messages);
 	const spot = route.value;
 	const { go, replace } = route;
@@ -75,8 +83,21 @@ export function LibraryScreen({
 	const [current, setCurrent] = useState<string | undefined>(undefined);
 	// The note the spot is about: the graph's is asked of the core when left out; a page's or source's is the library's first.
 	const file = spot.file ?? (spot.kind === "graph" ? undefined : (initial ?? undefined));
-	const page = usePage(read, spot.kind === "graph" ? undefined : file, revision);
+	const page = usePage(read, spot.kind === "graph" || spot.kind === "edit" ? undefined : file, revision);
 	const files = useFiles(read, q);
+	// The drafts kept for the library (per thing), each change of the editor's written here, read back on any return.
+	const [drafts, setDrafts] = usePageSlot(Drafts, thing);
+	const keep = useMemo<Keep>(
+		() => ({
+			keep: (file: string, draft: KeptDraft) => setDrafts((now) => ({ ...now, [file]: draft })),
+			drop: (file: string) =>
+				setDrafts((now) => Object.fromEntries(Object.entries(now).filter(([name]) => name !== file))),
+			leave: () => {
+				if (file !== undefined) replace(pageSpot(file));
+			},
+		}),
+		[file, replace, setDrafts],
+	);
 	const target = useMemo<ArticleTarget>(() => ({ kind: "thing", workspace, thing }), [workspace, thing]);
 	const href = useSpotHref(target);
 	// The drawer is a phone's: closed when the viewport widens, so no invisible sheet keeps a history entry.
@@ -172,6 +193,17 @@ export function LibraryScreen({
 				>
 					<CodeIcon />
 				</IconButton>
+				{edit?.draft === undefined || file === undefined ? null : (
+					<IconButton
+						aria-label={t("edit")}
+						aria-pressed={spot.kind === "edit"}
+						data-jreb-action="edit"
+						hierarchy="tertiary"
+						onClick={() => go(spot.kind === "edit" ? pageSpot(file) : editSpot(file))}
+					>
+						<EditIcon />
+					</IconButton>
+				)}
 				{side === undefined || file === undefined ? null : (
 					<IconButton
 						aria-label={t("openInFiles")}
@@ -187,7 +219,7 @@ export function LibraryScreen({
 				)}
 			</>
 		),
-		[narrow, spot.kind, page.kind, file, folder, machine, side, t, sheet, openIndex, current, outline, go],
+		[narrow, spot.kind, page.kind, file, folder, machine, side, edit, t, sheet, openIndex, current, outline, go],
 	);
 	return (
 		<div className={styles.screen} data-jreb-library="" data-jreb-spot={spot.kind} ref={screen}>
@@ -204,6 +236,13 @@ export function LibraryScreen({
 					name={title}
 				/>
 			</div>
+			{spot.kind === "edit" ? null : (
+				<DraftBanner
+					drafts={drafts}
+					onDiscard={(file) => keep.drop(file)}
+					onResume={(file) => go(editSpot(file))}
+				/>
+			)}
 			<div className={styles.body}>
 				{narrow ? null : (
 					<Index
@@ -232,6 +271,8 @@ export function LibraryScreen({
 					/>
 				) : spot.kind === "raw" ? (
 					<RawView page={page} />
+				) : spot.kind === "edit" && file !== undefined ? (
+					<Editor edit={edit} file={file} keep={keep} kept={drafts[file]} read={read} target={target} />
 				) : (
 					<PageSpot
 						at={at}

@@ -21,10 +21,11 @@ import { spotSegments } from "../library-spot.ts";
 /** A graph's scope: one of the contract's `Scope` literals. */
 type Scope = Static<typeof ScopeSchema>;
 
-/** The segment naming a page's piece; `GRAPH` and `RAW` the graph's and the source's. */
+/** The segment naming a page's piece; `GRAPH`, `RAW` and `EDIT` the graph's, the source's and the editor's. */
 const PAGE = "~";
 const GRAPH = "~graph";
 const RAW = "~raw";
+const EDIT = "~edit";
 /** The segment before a heading's id, before a hit's three numbers, and before a filter's words. */
 const HEADING = "h";
 const HIT = "hit";
@@ -47,9 +48,10 @@ export const LibraryRoute: RouteShape<LibrarySpot> = {
 			const spot = readGraph(rest);
 			return spot === undefined ? undefined : { value: spot, inner: [] };
 		}
-		if (first === RAW) {
+		if (first === RAW || first === EDIT) {
 			const file = fileOf(rest);
-			return file === undefined ? undefined : { value: rawSpot(file), inner: [] };
+			if (file === undefined) return undefined;
+			return { value: first === RAW ? rawSpot(file) : editSpot(file), inner: [] };
 		}
 		return undefined;
 	},
@@ -75,6 +77,8 @@ export const LibraryRoute: RouteShape<LibrarySpot> = {
 			}
 			case "raw":
 				return [RAW, ...fileSegments(spot.file)];
+			case "edit":
+				return [EDIT, ...fileSegments(spot.file)];
 			default:
 				return [PAGE];
 		}
@@ -104,6 +108,11 @@ export function graphSpot(file: string | undefined, scope: Scope, q: string): Li
 /** The spot of a note's source. */
 export function rawSpot(file: string): LibrarySpot {
 	return { kind: "raw", file };
+}
+
+/** The spot of a note's editor: the draft kept for it resumes, else the file's text from disk. */
+export function editSpot(file: string): LibrarySpot {
+	return { kind: "edit", file };
 }
 
 /** The graph's scope a spot names, `both` for one that names none (a spot written before the scope was the view's). */

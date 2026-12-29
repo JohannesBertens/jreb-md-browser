@@ -31,7 +31,7 @@ const ALIGN: Record<Align, "start" | "center" | "end" | null> = {
 /** The thing the article is a view of, as links name it. */
 export type ArticleTarget = Extract<Target, { readonly kind: "thing" }>;
 
-/** What the nodes are drawn with: the page's text (its spans cut by bytes) and revision, the hit to mark (found at that revision), the task items' numbers by their marker's byte, the thing links name, a picture's address, and the article's own scroll. */
+/** What the nodes are drawn with: the page's text (its spans cut by bytes) and revision, the hit to mark (found at that revision), the task items' numbers by their marker's byte, the thing links name, a picture's address, whether links are live, and the article's own scroll. */
 export type Drawing = {
 	readonly text: NoteText;
 	readonly revision: number;
@@ -40,6 +40,8 @@ export type Drawing = {
 	readonly target: ArticleTarget;
 	/** The library's Read, for a picture's signed address. */
 	readonly read: Read | undefined;
+	/** Whether links go somewhere (`live`, the article) or are text (`inert`, a preview of a draft). */
+	readonly links: "live" | "inert";
 	/** Scrolls the article to one of its own: a footnote's definition, or the text referring to it. */
 	readonly scrollTo: (to: { readonly kind: "footnote" | "reference"; readonly id: string }) => void;
 };

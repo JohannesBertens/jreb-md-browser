@@ -1,5 +1,6 @@
 // The kind's answers the view draws, each a load: a page (`page`), the notes (`files`), a search's hits or a note's
-// backlinks (`search`), and the link graph (`graph`). A load is asked through the view's action (`overlap`: a later ask may
+// backlinks (`search`), the link graph (`graph`), a picture's address (`asset`); and the editor's: a draft (`draft`) and
+// a draft's preview (`useDraftPreview`, after a typing pause). A load is asked through the view's action (`overlap`: a later ask may
 // overlap an earlier one, and only the latest answer shows), asked again when what it asks about changes (the note, the
 // words, the catalog's revision), and stands as loading, failed (the refusal's words) or ready. A method's answer shown
 // from an effect is stale at once in a page that follows state; these answers follow nothing but the catalog, whose
@@ -8,13 +9,15 @@
 import type { Context, Static } from "@earendil-works/pi-roam/v1";
 import { type Access, useAction } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Graph, LibraryKind, Page, Scope as ScopeSchema, SearchResults } from "../contract.ts";
+import type { Draft, Graph, LibraryKind, Page, Scope as ScopeSchema, SearchResults } from "../contract.ts";
 
 /** A graph's scope: one of the contract's `Scope` literals. */
 type Scope = Static<typeof ScopeSchema>;
 
 /** The library's Read, as the view acts on it. */
 export type Read = Access<typeof LibraryKind.contract, "read">;
+/** The library's Edit, as the editor acts on it. */
+export type Edit = Access<typeof LibraryKind.contract, "edit">;
 
 /** A page as `page` answers it: the note's source, outline, tree, footnote spans and length. */
 export type PageAnswer = Static<typeof Page>;
@@ -35,8 +38,8 @@ export type Load<T> =
 	| { readonly kind: "failed"; readonly error: string }
 	| { readonly kind: "ready"; readonly value: T };
 
-/** A load's ask: the method called as the reader, through the context the action gives. */
-export type Ask<T> = (read: Read, ctx: Context) => Promise<T>;
+/** A load's ask: the method called through the reader's access (Read, or Edit which gives Read), through the context the action gives. */
+export type Ask<T, A extends Read = Read> = (access: A, ctx: Context) => Promise<T>;
 
 /** The page of `file` (nothing asked for none), asked again at another catalog revision. */
 export function usePage(read: Read | undefined, file: string | undefined, revision: number): Load<PageAnswer> {
@@ -69,6 +72,51 @@ export function useBacklinks(read: Read | undefined, file: string | undefined): 
 	return useAnswer(read, `backlinks:${file ?? ""}`, ask);
 }
 
+/** A note's draft as `draft` answers it: the file's text with LF, the tag a save hands back, and whether the file uses CRLF. */
+export type DraftAnswer = Static<typeof Draft>;
+
+/** How a preview of a draft stands: the last page the core answered (drawn while a newer text is parsed), the refusal's words when it refused the text, and whether the page is of the text shown. */
+export type DraftPreview = {
+	readonly page: PageAnswer | undefined;
+	readonly error: string | undefined;
+	readonly stale: boolean;
+};
+
+/** The file's draft, asked once (nothing asked for none). */
+export function useDraft(edit: Edit | undefined, file: string | undefined): Load<DraftAnswer> {
+	const ask = useMemo(
+		() => (file === undefined ? undefined : (edit: Edit, ctx: Context) => edit.draft({ file }, ctx)),
+		[file],
+	);
+	return useAnswer(edit, `draft:${file ?? ""}`, ask);
+}
+
+/** How long after the last keystroke the draft is parsed for the preview. */
+export const PREVIEW_PAUSE_MS = 200;
+
+/** The preview of `text` (the draft of `file`), asked `PREVIEW_PAUSE_MS` after the last change: the latest text's answer alone shows, the page before it drawn until then. */
+export function useDraftPreview(edit: Edit | undefined, file: string, text: string): DraftPreview {
+	const { overlap } = useAction(edit);
+	const [state, setState] = useState<{ readonly text: string; readonly page?: PageAnswer; readonly error?: string }>({
+		text,
+	});
+	useEffect(() => {
+		if (edit === undefined) return;
+		let current = true;
+		const timer = window.setTimeout(() => {
+			void overlap((ctx) => edit.preview({ file, text }, ctx)).then((result) => {
+				if (!current) return;
+				setState({ text, ...(result.kind === "done" ? { page: result.value } : { error: result.error }) });
+			});
+		}, PREVIEW_PAUSE_MS);
+		return () => {
+			current = false;
+			window.clearTimeout(timer);
+		};
+	}, [edit, file, text, overlap]);
+	return { page: state.page, error: state.error, stale: state.text !== text };
+}
+
 /** A picture's address to load it by (`asset`: the route's address signed for the reader, for an hour) and its type. */
 export type PictureAnswer = { readonly url: string; readonly mime: string };
 
@@ -89,13 +137,13 @@ export function useGraph(read: Read | undefined, file: string | undefined, scope
  * loading), the latest ask's answer alone shown, the view's action carrying its context. The load shows loading until the
  * answer for the current `key` is in, never an earlier key's.
  */
-function useAnswer<T>(read: Read | undefined, key: string, ask: Ask<T> | undefined): Load<T> {
-	const { overlap } = useAction(read);
+function useAnswer<T, A extends Read>(access: A | undefined, key: string, ask: Ask<T, A> | undefined): Load<T> {
+	const { overlap } = useAction(access);
 	const [state, setState] = useState<{ readonly key: string; readonly load: Load<T> }>();
 	useEffect(() => {
-		if (read === undefined || ask === undefined) return;
+		if (access === undefined || ask === undefined) return;
 		let current = true;
-		void overlap((ctx) => ask(read, ctx)).then((result) => {
+		void overlap((ctx) => ask(access, ctx)).then((result) => {
 			if (!current) return;
 			setState({
 				key,
@@ -108,6 +156,6 @@ function useAnswer<T>(read: Read | undefined, key: string, ask: Ask<T> | undefin
 		return () => {
 			current = false;
 		};
-	}, [read, key, ask, overlap]);
+	}, [access, key, ask, overlap]);
 	return state?.key === key ? state.load : { kind: "loading" };
 }
