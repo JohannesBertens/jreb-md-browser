@@ -63,7 +63,8 @@ export function SearchPanel({
 						<>
 							<p className={styles.rowsTitle}>{t("hits")}</p>
 							<ul className={styles.rows} data-jreb-hit-rows="">
-								{found.map((hit) => (
+								{found.map((hit, at) => (
+									// The place in the answer tells two hits apart that share a file and a start.
 									<NoteLink
 										excerpt={hit.excerpt}
 										file={hit.file}
@@ -75,7 +76,7 @@ export function SearchPanel({
 												end: hit.end,
 											}),
 										)}
-										key={`${hit.file}:${hit.start}`}
+										key={`${at}:${hit.file}:${hit.start}`}
 									/>
 								))}
 							</ul>

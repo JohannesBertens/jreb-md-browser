@@ -36,14 +36,15 @@ export function Backlinks({
 					</p>
 				) : (
 					<ul className={stylesLibrary.rows} data-jreb-backlink-rows="">
-						{links.value.results.map((hit) => (
+						{links.value.results.map((hit, at) => (
+							// The place in the answer tells two hits apart that share a file and a start.
 							<NoteLink
 								excerpt={hit.excerpt}
 								file={hit.file}
 								href={href(
 									pageSpot(hit.file, { kind: "hit", revision: hit.revision, start: hit.start, end: hit.end }),
 								)}
-								key={`${hit.file}:${hit.start}`}
+								key={`${at}:${hit.file}:${hit.start}`}
 							/>
 						))}
 					</ul>
