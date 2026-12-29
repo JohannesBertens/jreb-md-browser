@@ -290,7 +290,7 @@ target/tui-only/release/md-explorer
 
 ## Pi Roam plugin
 
-**Markdown libraries** is a [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin) built on the same core, compiled to WebAssembly: read a folder of notes on a machine your Pi reaches with its tree, outline, wiki links, backlinks, link graph and search, and let agents search it and open its pages beside the conversation, with nothing installed on that machine. It is published on npm as `jreb-md-explorer`; install it with `pi-roam plugin install npm:jreb-md-explorer` or **Add plugin** on the Plugins page. See the plugin's [README](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md).
+**Markdown libraries** is a [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin) built on the same core, compiled to WebAssembly: read a folder of notes on a machine your Pi reaches with its tree, outline, wiki links, backlinks, link graph and search, and let agents search it and open its pages beside the conversation, with nothing installed on that machine. Pi Roam knows it as `md-explorer`; it is published on npm as `jreb-md-explorer`. Install it with `pi-roam plugin install npm:jreb-md-explorer` or **Add plugin** on the Plugins page. See the plugin's [README](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md).
 
 ## Development
 

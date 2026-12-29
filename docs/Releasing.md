@@ -11,7 +11,7 @@ Treat published tags and archives as immutable. Cut a new patch release for chan
 
 ## The Pi Roam plugin
 
-The plugin (`plugin/`, Pi Roam's **Markdown libraries**, `jreb.md-explorer`) is released from the same tag and always with the module CI built, never a local one:
+The plugin (`plugin/`, Pi Roam's **Markdown libraries**) is released from the same tag and always with the module CI built, never a local one. Pi Roam knows it as `md-explorer` (`plugin.json`); npm as `jreb-md-explorer` (`plugin/package.json`), since `md-explorer` is taken there; the tarball's name follows npm's.
 
 1. The `wasm` job builds `md_wasm.wasm` from the tag's `crates/`, tunes it, writes `wasm.json` (the core's version, the ABI's, the SHA-256 and the size) and `NOTICES.txt`, smoke-tests it and uploads the three files as the artifact `md-wasm`.
 2. The `release` job downloads that artifact into `plugin/vendor/` in place of the committed files and runs `packaging/plugin.sh`: the module must match the `wasm.json` beside it, pass the smoke test against `fixtures/` and stay under 1.2 MiB, and `plugin.json`'s version must equal `package.json`'s. The script packs the plugin with `npm pack ./plugin` into `release/jreb-md-explorer-<version>.tgz` and adds its line to `SHA256SUMS`, so the GitHub release carries it beside the platform archives. To install from it, unpack it (`tar -xzf jreb-md-explorer-<version>.tgz`) and run `pi-roam plugin install <folder>/package`.

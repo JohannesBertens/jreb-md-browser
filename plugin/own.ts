@@ -4,13 +4,13 @@
 // other plugin imports it.
 
 import { appendedPath, pathSegments, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { jrebPlugin } from "./plugin.ts";
+import { explorerPlugin } from "./plugin.ts";
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 
 /** The asset route's path, below which a workspace, a library's id and a picture's names go. */
-export const ASSET_PATH = jrebPlugin.route("asset");
+export const ASSET_PATH = explorerPlugin.route("asset");
 
 /**
  * The asset route's address of picture `path` (as the core names it, below the library's folder) of library `thing` seen

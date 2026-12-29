@@ -242,7 +242,7 @@ it("draws tasks, picks a note for a wiki link naming two, an external link's att
 		const source = new URL(picture.src);
 		assert.equal(picture.alt, "A pixel");
 		assert.equal(source.origin, location.origin);
-		assert.match(source.pathname, /^\/x\/jreb\.md-explorer\/asset\/[^/]+\/[^/]+\/pictures\/pixel\.png$/);
+		assert.match(source.pathname, /^\/x\/md-explorer\/asset\/[^/]+\/[^/]+\/pictures\/pixel\.png$/);
 		assert.ok(source.searchParams.has("pi-roam-token"), "signed for the reader");
 		assert.ok(
 			page.calls.log.some((entry) => entry.method === "asset"),

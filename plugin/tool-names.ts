@@ -1,4 +1,4 @@
-// The library kind's agent tools' installed names (`jreb__md_explorer__library__<verb>`): what the tools' declarations
+// The library kind's agent tools' installed names (`md_explorer__library__<verb>`): what the tools' declarations
 // (`worker.ts`) and their cards (`tool-cards.tsx`) name.
 
 import { agentTool } from "@earendil-works/pi-roam/v1";

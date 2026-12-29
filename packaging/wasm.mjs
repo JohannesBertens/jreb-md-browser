@@ -66,7 +66,7 @@ if (built === '--check') {
   writeFileSync(
     'plugin/vendor/NOTICES.txt',
     [
-      'md_wasm.wasm carries the Markdown core of the jreb.md-explorer plugin: reader-core (this repository) and these Rust crates.',
+      'md_wasm.wasm carries the Markdown core of the md-explorer plugin: reader-core (this repository) and these Rust crates.',
       ...notices,
       '',
       'Rust standard library — MIT or Apache-2.0 (https://github.com/rust-lang/rust)',

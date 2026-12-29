@@ -48,7 +48,7 @@ import {
 } from "@earendil-works/pi-roam/v1/server/environments";
 import { LibraryId, LibraryKind } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { jrebPlugin } from "./plugin.ts";
+import { explorerPlugin } from "./plugin.ts";
 
 /** The plugin's vendored module, relative to its folder. */
 const WASM = "vendor/md_wasm.wasm";
@@ -374,7 +374,7 @@ export type ReadersState = Static<typeof ReadersState>;
 const UNLOADED: ReadersState = { revision: 0, fileCount: 0, initial: null, partial: false, loaded: false };
 
 /** A library's readers: one object per library, holding its reader in the core. It checks no caller (the kind's methods do). */
-export const Readers = jrebPlugin.local("readers", {
+export const Readers = explorerPlugin.local("readers", {
 	version: 1,
 	params: { library: LibraryId },
 	members: {
@@ -453,14 +453,14 @@ type Deps = {
 };
 
 /** The wasm engine of this server generation: what the engine object publishes and every reader is opened from; none until the engine object is live. */
-export const Engines = jrebPlugin.registry<Engine, Engine | undefined>("engines", { version: 1 });
+export const Engines = explorerPlugin.registry<Engine, Engine | undefined>("engines", { version: 1 });
 
 /** The engine's object: compiles the vendored module and holds it for the plugin's life. */
-export const EngineObject = jrebPlugin.local("engine", { version: 1, params: {}, members: {} });
+export const EngineObject = explorerPlugin.local("engine", { version: 1, params: {}, members: {} });
 
 /** A library's record: where it is, written by its `making` and retired with it. Nothing until then. */
 export const LibraryRecord = obj({ folder: opt(FolderPath), machine: opt(MachineId) });
-export const Record = jrebPlugin.thingValue(LibraryKind, "record", {
+export const Record = explorerPlugin.thingValue(LibraryKind, "record", {
 	version: 1,
 	schema: LibraryRecord,
 	empty: {},
@@ -472,7 +472,7 @@ export type Placed = { readonly folder: FolderPath; readonly machine: MachineId 
 /** The record's folder and machine: a library anyone holds was placed by its `making`, so a record without them is not live yet. */
 export function placedOf(record: Static<typeof LibraryRecord>): Placed {
 	if (record.folder === undefined || record.machine === undefined) {
-		throw new ChordError({ code: "not_ready", message: "jreb.md-explorer: the library is not placed yet" });
+		throw new ChordError({ code: "not_ready", message: "md-explorer: the library is not placed yet" });
 	}
 	return { folder: record.folder, machine: record.machine };
 }
@@ -485,7 +485,7 @@ export function serveEngine(host: FacetHost<PiRoamPrincipal>): void {
 		return {};
 	});
 	// Held for the plugin's life, so the module is compiled once per generation.
-	contribute(host, jrebPlugin.id("engine-held"), (self) => void self.get(EngineObject, {}));
+	contribute(host, explorerPlugin.id("engine-held"), (self) => void self.get(EngineObject, {}));
 }
 
 /** The registry's value: the engine the engine object contributed (none before that; a second is reported). */
@@ -511,7 +511,7 @@ export function serveReaders(host: FacetHost<PiRoamPrincipal>): void {
 			const engine = (): Engine => {
 				// The engine object contributes it at the load; a reader asked before that waits for the next value.
 				const found = engines.value;
-				if (found === undefined) throw new Error("jreb.md-explorer: the engine is not compiled yet");
+				if (found === undefined) throw new Error("md-explorer: the engine is not compiled yet");
 				return found;
 			};
 			const held = self.open(
@@ -549,7 +549,7 @@ async function call(deps: Deps, method: string, args: unknown, ctx: Ctx<PiRoamPr
 		if (error.kind === "panic") {
 			deps.held.renew(deps.engine);
 			deps.status.set(UNLOADED);
-			throw invalid("args", `jreb.md-explorer: ${method}: the core panicked: ${error.message}`, {
+			throw invalid("args", `md-explorer: ${method}: the core panicked: ${error.message}`, {
 				message: messages.message("panicked"),
 			});
 		}
@@ -639,7 +639,7 @@ function reached(deps: Deps, ctx: Context): Promise<MachineHost> {
 
 /** A fault of the core as the caller reads it: English for logs and agents, a message for people. */
 function refused(method: string, args: object, fault: Fault): ReturnType<typeof invalid> {
-	const text = `jreb.md-explorer: ${method}: ${fault.message}`;
+	const text = `md-explorer: ${method}: ${fault.message}`;
 	const file: unknown = Reflect.get(args, "file");
 	switch (fault.kind) {
 		case "not_found":
@@ -657,14 +657,14 @@ function refused(method: string, args: object, fault: Fault): ReturnType<typeof 
 /** The refusal of a machine that can't be reached (`error`: why its connect failed). */
 function unreachable(machine: MachineId, error: unknown): ReturnType<typeof invalid> {
 	const why = error instanceof Error ? `: ${error.message}` : "";
-	return invalid("args", `jreb.md-explorer: machine ${machine} can't be reached${why}`, {
+	return invalid("args", `md-explorer: machine ${machine} can't be reached${why}`, {
 		message: messages.message("machineUnreachable"),
 	});
 }
 
 /** The refusal of a folder that can't be listed. */
 function unreadableFolder(folder: FolderPath, error: FileError): ReturnType<typeof invalid> {
-	return invalid("args", `jreb.md-explorer: ${folder}: ${error.message}`, {
+	return invalid("args", `md-explorer: ${folder}: ${error.message}`, {
 		message: messages.message("folderUnreadable", folder, error.message),
 	});
 }
@@ -702,7 +702,7 @@ export async function writeText(
 
 /** The refusal of a save that could not write. */
 function saveFailed(error: FileError): ReturnType<typeof invalid> {
-	return invalid("args", `jreb.md-explorer: save: ${error.message}`, {
+	return invalid("args", `md-explorer: save: ${error.message}`, {
 		message: messages.message("saveFailed", error.message),
 	});
 }

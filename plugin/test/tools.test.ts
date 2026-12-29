@@ -24,7 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { type LibraryId, LibraryKind } from "../contract.ts";
-import { jrebPlugin } from "../plugin.ts";
+import { explorerPlugin } from "../plugin.ts";
 import { BACKLINKS_TOOL, FILES_TOOL, GRAPH_TOOL, OPEN_TOOL, OUTLINE_TOOL, SEARCH_TOOL } from "../tool-names.ts";
 import { PLUGIN, type Subject, subject } from "./subject.ts";
 
@@ -81,7 +81,7 @@ function libraryOf(folder: string, workspace: WorkspaceId): Promise<LibraryId> {
 						workspace,
 						name: "Notes",
 						input: { folder, machine: device },
-						by: { kind: "plugin", plugin: ids.plugin(jrebPlugin.name) },
+						by: { kind: "plugin", plugin: ids.plugin(explorerPlugin.name) },
 					},
 					ctx,
 				)
@@ -130,17 +130,17 @@ describe("the library's tools", () => {
 		assert.deepEqual(
 			[FILES_TOOL, SEARCH_TOOL, BACKLINKS_TOOL, GRAPH_TOOL, OUTLINE_TOOL, OPEN_TOOL],
 			[
-				"jreb__md_explorer__library__files",
-				"jreb__md_explorer__library__search",
-				"jreb__md_explorer__library__backlinks",
-				"jreb__md_explorer__library__graph",
-				"jreb__md_explorer__library__outline",
-				"jreb__md_explorer__library__open",
+				"md_explorer__library__files",
+				"md_explorer__library__search",
+				"md_explorer__library__backlinks",
+				"md_explorer__library__graph",
+				"md_explorer__library__outline",
+				"md_explorer__library__open",
 			],
 		);
 		// What `api()` shows the model of the namespace: its description and its six tools, each by its installed
 		// name with its parameters.
-		const shown = (await scriptResult('const ns = await api("jreb__md_explorer__library"); return String(ns);')).text;
+		const shown = (await scriptResult('const ns = await api("md_explorer__library"); return String(ns);')).text;
 		for (const name of [FILES_TOOL, SEARCH_TOOL, BACKLINKS_TOOL, GRAPH_TOOL, OUTLINE_TOOL, OPEN_TOOL]) {
 			assert.ok(shown.includes(name), `${name} is in the inventory`);
 		}
@@ -315,7 +315,7 @@ describe("an agent without read", () => {
 				`try { await tools.${tool}({ library: ${JSON.stringify(elsewhere)}, ...${JSON.stringify(args)} }); return { error: "none" }; } ` +
 					"catch (error) { return { error: String(error) }; }",
 			);
-			assert.match(text.error, /is no jreb__md_explorer__library you can reach/, `${tool} is refused`);
+			assert.match(text.error, /is no md_explorer__library you can reach/, `${tool} is refused`);
 			assert.match(text.error, /pi__things__workspace__things lists what you can reach/, "with where to look");
 		}
 	});

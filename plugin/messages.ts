@@ -3,9 +3,9 @@
 // the place's) come from their plugins, as the refusals that carry them.
 
 import { formatNumber } from "@earendil-works/pi-roam/v1";
-import { jrebPlugin } from "./plugin.ts";
+import { explorerPlugin } from "./plugin.ts";
 
-export const messages = jrebPlugin.messages({
+export const messages = explorerPlugin.messages({
 	en: {
 		kindTitle: "Markdown library",
 		view: "Library",

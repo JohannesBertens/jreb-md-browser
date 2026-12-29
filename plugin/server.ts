@@ -62,7 +62,7 @@ import {
 	writeText,
 } from "./own.server.ts";
 import { ASSET_PATH, assetPath } from "./own.ts";
-import { jrebPlugin } from "./plugin.ts";
+import { explorerPlugin } from "./plugin.ts";
 
 /** A file opened for positional reads on a machine. */
 type BinaryReader = Extract<Awaited<ReturnType<ExecutionEnv["openBinaryReader"]>>, { ok: true }>["value"];
@@ -121,7 +121,7 @@ export default defineFacet((host) => {
 					// signed for the reader's sign-in, as Files' downloads and the HTML widgets' frames do.
 					const { principal } = ctx;
 					if (principal?.kind !== "person" || principal.signIn === undefined) {
-						throw forbidden("jreb.md-explorer: a picture needs a sign-in", {
+						throw forbidden("md-explorer: a picture needs a sign-in", {
 							message: messages.message("noSignIn"),
 						});
 					}
@@ -147,7 +147,7 @@ export default defineFacet((host) => {
 					const check = await readers.call<CheckAnswer>(workspace, "check_save", { file, tag, text }, ctx);
 					// The core's refusal is an answer with its reason: the person's to read.
 					if (!check.ok) {
-						throw invalid("args", `jreb.md-explorer: ${file}: ${check.reason}`, {
+						throw invalid("args", `md-explorer: ${file}: ${check.reason}`, {
 							message: messages.message("changedOnDisk"),
 						});
 					}
@@ -177,7 +177,7 @@ export default defineFacet((host) => {
 			await Record.start(thing, { folder, machine }, ctx);
 			const state = await (await ctx.get(Readers, { library: thing })).refresh({ workspace }, ctx);
 			if (state.fileCount === 0) {
-				throw invalid("args", `jreb.md-explorer: ${folder} holds no Markdown notes`, {
+				throw invalid("args", `md-explorer: ${folder} holds no Markdown notes`, {
 					message: messages.message("noNotes"),
 				});
 			}
@@ -228,7 +228,7 @@ async function checkReach(
 
 /** The refusal of a path that is not a picture of the library. */
 function invalidAsset(path: string): ReturnType<typeof invalid> {
-	return invalid("args", `jreb.md-explorer: ${path} is not a picture of the library`, {
+	return invalid("args", `md-explorer: ${path} is not a picture of the library`, {
 		message: messages.message("notMedia"),
 	});
 }
@@ -237,7 +237,7 @@ function invalidAsset(path: string): ReturnType<typeof invalid> {
 async function thisDevice(ctx: Ctx<PiRoamPrincipal>): Promise<MachineId> {
 	const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
 	if (device === "") {
-		throw forbidden("jreb.md-explorer: no machine for the library", { message: messages.message("noMachine") });
+		throw forbidden("md-explorer: no machine for the library", { message: messages.message("noMachine") });
 	}
 	// This device's one thing implements the machine interface.
 	return device as MachineId;
@@ -251,7 +251,7 @@ const ASSET_CSP = "default-src 'none'";
 
 /** Serves the asset route on `host`: `GET` (and `HEAD`) of a picture. */
 function serveAssets(host: FacetHost<PiRoamPrincipal>): void {
-	contribute(host, jrebPlugin.id("assets"), (self) => {
+	contribute(host, explorerPlugin.id("assets"), (self) => {
 		const things = self.get(Things, {});
 		const keep = self.registry(MachineConnections);
 		self.contribute(Http, {
@@ -373,7 +373,7 @@ async function asset(
 /** `length` bytes of `reader` from `offset`, as a route's `read` answers them. */
 async function readPiece(reader: BinaryReader, offset: number, length: number, ctx: Context): Promise<Uint8Array> {
 	const read = await reader.read(offset, length, ctx);
-	if (!read.ok) throw new Error(`jreb.md-explorer: asset: ${read.error.message}`);
+	if (!read.ok) throw new Error(`md-explorer: asset: ${read.error.message}`);
 	return read.value;
 }
 

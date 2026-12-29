@@ -136,9 +136,7 @@ it("a card's row opens the library's view at the page the call named, with its h
 	assert.equal(row?.getAttribute("data-jreb-file"), "notes/Guide.md");
 	assert.equal(document.querySelector("[data-jreb-line]")?.textContent, "notes/Guide.md › setup-1");
 	await page.user.click(open);
-	await waitFor(() =>
-		assert.match(page.moves.at(-1)?.to ?? "", /view=jreb\.md-explorer\.library/, page.moves.at(-1)?.to),
-	);
+	await waitFor(() => assert.match(page.moves.at(-1)?.to ?? "", /view=md-explorer\.library/, page.moves.at(-1)?.to));
 	// The view's piece: the file's names after `~`, then the heading's anchor.
 	assert.match(page.moves.at(-1)?.to ?? "", /-\/~\/notes\/Guide\.md\/h\/setup-1\?/);
 	assert.equal(page.moves.length, 1, "one history step");

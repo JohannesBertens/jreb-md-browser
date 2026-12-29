@@ -125,7 +125,7 @@ const picture = await t.host.root(
 const signedUrl = new URL(picture.url, origin);
 const unsigned = new URL(signedUrl);
 unsigned.searchParams.delete("pi-roam-token");
-const base = `${origin}/x/jreb.md-explorer/asset`;
+const base = `${origin}/x/md-explorer/asset`;
 const ownerToken = t.token(ann);
 const viewerToken = t.token(ben);
 const says = [

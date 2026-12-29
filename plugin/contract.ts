@@ -1,4 +1,4 @@
-// The library kind (`jreb.md-explorer.library`): a folder of Markdown notes on a machine, read through the Markdown
+// The library kind (`md-explorer.library`): a folder of Markdown notes on a machine, read through the Markdown
 // core. Read follows its catalog and asks it pages, searches, the link graph and links' destinations; Edit includes Read
 // and drafts, previews and saves a note. An answer's fields are the core's JSON as `crates/md-wasm/src/lib.rs`'s table
 // spells them (snake_case where it mirrors the core, `visible_edges`), every span a byte offset into the note's UTF-8.
@@ -25,13 +25,13 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { messages } from "./messages.ts";
-import { jrebPlugin } from "./plugin.ts";
+import { explorerPlugin } from "./plugin.ts";
 
 // The plugin's message catalog, for translations (`translations`).
 export { messages } from "./messages.ts";
 
-/** The library kind's one view (`jreb.md-explorer.library`). */
-export const LibraryView = jrebPlugin.view("library");
+/** The library kind's one view (`md-explorer.library`). */
+export const LibraryView = explorerPlugin.view("library");
 
 /** What a make hands over: the folder as typed, and the machine it is on (This device's when left out). */
 export const LibraryInput = obj({ folder: TypedPath, machine: opt(MachineId) });
@@ -109,7 +109,7 @@ export const Draft = obj({ text: str(), tag: str(), crlf: bool() });
  * where the library is; `revision`, `fileCount`, `initial` and `partial` follow the catalog as the server holds it.
  * An Editor of a place may make a library there.
  */
-export const LibraryKind = jrebPlugin.thing("library", {
+export const LibraryKind = explorerPlugin.thing("library", {
 	version: 1,
 	make: { atLeast: editor },
 	input: LibraryInput,

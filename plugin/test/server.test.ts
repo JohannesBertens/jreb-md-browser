@@ -34,7 +34,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { type LibraryId, LibraryKind } from "../contract.ts";
-import { jrebPlugin } from "../plugin.ts";
+import { explorerPlugin } from "../plugin.ts";
 import { PLUGIN, type Subject, subject } from "./subject.ts";
 
 const FIXTURES = join(PLUGIN, "..", "fixtures");
@@ -95,7 +95,7 @@ function libraryOf(folder: string, workspace: WorkspaceId = pi): Promise<Library
 						workspace,
 						name: "Notes",
 						input: { folder, machine: device },
-						by: { kind: "plugin", plugin: ids.plugin(jrebPlugin.name) },
+						by: { kind: "plugin", plugin: ids.plugin(explorerPlugin.name) },
 					},
 					ctx,
 				)
@@ -151,7 +151,7 @@ function asset(
 	init: RequestInit = {},
 	workspace: WorkspaceId = pi,
 ): Promise<Response> {
-	const url = `http://127.0.0.1:${t.port}/x/jreb.md-explorer/asset/${workspace}/${library}/${path}`;
+	const url = `http://127.0.0.1:${t.port}/x/md-explorer/asset/${workspace}/${library}/${path}`;
 	return fetch(url, { ...init, headers: { authorization: `Bearer ${t.token(who)}`, ...init.headers } });
 }
 
@@ -288,7 +288,7 @@ describe("a library", () => {
 		// The page sets no cookie: `asset` answers the route's address signed for the reader, which loads with no token of its own.
 		const picture = await signed(ann, library, "pictures/pixel.png");
 		assert.equal(picture.mime, "image/png");
-		assert.match(picture.url.pathname, /^\/x\/jreb\.md-explorer\/asset\/[^/]+\/[^/]+\/pictures\/pixel\.png$/);
+		assert.match(picture.url.pathname, /^\/x\/md-explorer\/asset\/[^/]+\/[^/]+\/pictures\/pixel\.png$/);
 		assert.ok(picture.url.searchParams.has("pi-roam-token"), "signed");
 		const whole = await fetch(picture.url);
 		assert.equal(whole.status, 200);

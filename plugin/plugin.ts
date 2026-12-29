@@ -4,4 +4,4 @@
 import { plugin } from "@earendil-works/pi-roam/v1";
 
 // The maker of the plugin's names.
-export const jrebPlugin = plugin("jreb.md-explorer");
+export const explorerPlugin = plugin("md-explorer");

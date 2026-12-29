@@ -1,13 +1,13 @@
 # Markdown libraries
 
 A Markdown library is a folder of Markdown notes on a machine the Pi reaches, read through the Markdown core of
-md-explorer compiled to WebAssembly and running on the Pi's server. This page is for the people who use one and the
+the md-explorer reader, compiled to WebAssembly and running on the Pi's server. This page is for the people who use one and the
 agents who work in a Pi that has them: what a library is, who may read and edit it, the tools an agent has, how the
 view's address is spelled, how pictures reach the page, and what 0.1 leaves out.
 
 ## What a library is
 
-A library is a thing of the kind `jreb.md-explorer.library` ("Markdown library"): a folder on a machine, and what the
+A library is a thing of the kind `md-explorer.library` ("Markdown library"): a folder on a machine, and what the
 core holds of it. An Editor of a place makes one with **+ New**, whose form picks a folder on one of the machines the
 person may use there; at a project, the project's own folder is offered first. The folder must exist and hold at least
 one Markdown note; one without is refused with "This folder holds no Markdown notes." and nothing is made. A library
@@ -67,7 +67,7 @@ can't be reached now, a folder that can't be read.
 
 ## The tools
 
-An agent working in a session gets six tools over the kind, in code mode as `jreb__md_explorer__library__<verb>`. Each
+An agent working in a session gets six tools over the kind, in code mode as `md_explorer__library__<verb>`. Each
 takes `library` (its id, from `pi__things__workspace__things`, a make's answer or an `@` mention) and opens the library
 with Read for the call: an agent that may not read it is refused with where to look. Every answer is what the server
 answers a reader, in the core's spelling (snake_case where it mirrors the core), and every `start`, `end` and `offset`
@@ -99,7 +99,7 @@ project's own folder first, so a library of a project's notes is two presses.
 
 ## The view's address
 
-The kind has one view, `jreb.md-explorer.library`, which owns a piece of the library's address. The piece is spelled
+The kind has one view, `md-explorer.library`, which owns a piece of the library's address. The piece is spelled
 the same way by the view and by a tool's **Open in library** (`library-spot.ts`), so what `open` answers is what the
 address holds:
 
@@ -123,7 +123,7 @@ note's piece, and a wiki link naming several notes opens them to pick from.
 ## Pictures
 
 A picture of the library reaches the page through the asset route,
-`/x/jreb.md-explorer/asset/<workspace>/<library>/<path>?pi-roam-token=…`. The page sets no cookie (a reader is signed in
+`/x/md-explorer/asset/<workspace>/<library>/<path>?pi-roam-token=…`. The page sets no cookie (a reader is signed in
 by a token the link carries), so an `<img>` cannot bring one: the view asks the kind's `asset` for the picture's path
 instead, which checks what the caller reaches (the machine rule) and what the core cataloged, and answers the route's
 address **signed for the reader's sign-in for an hour**, with the core's MIME type; a caller without a sign-in is refused

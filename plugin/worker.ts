@@ -1,5 +1,5 @@
 // The library kind on a session's worker: an acting kind (nothing is held for it), its tools in its kind's code-mode
-// namespace `jreb__md_explorer__library`, each named by its verb (`tool-names.ts` spells the installed names):
+// namespace `md_explorer__library`, each named by its verb (`tool-names.ts` spells the installed names):
 // `files`, `search`, `backlinks`, `graph` and `outline`
 // answer what the server answers a reader (`contract.ts`'s shapes: snake_case, byte spans, the catalog revision);
 // `open` answers where to show a page, and its card's button opens the library's view there. Each tool opens its
@@ -140,7 +140,7 @@ export default defineFacet((_host, self) => {
 	});
 });
 
-/** jreb__md_explorer__library__files: the notes whose path matches `q`. */
+/** md_explorer__library__files: the notes whose path matches `q`. */
 function files() {
 	return defineTool({
 		name: "files",
@@ -161,7 +161,7 @@ function files() {
 	});
 }
 
-/** jreb__md_explorer__library__search: the hits of `q` across the notes. */
+/** md_explorer__library__search: the hits of `q` across the notes. */
 function search() {
 	return defineTool({
 		name: "search",
@@ -179,7 +179,7 @@ function search() {
 	});
 }
 
-/** jreb__md_explorer__library__backlinks: the notes linking to a file. */
+/** md_explorer__library__backlinks: the notes linking to a file. */
 function backlinks() {
 	return defineTool({
 		name: "backlinks",
@@ -198,7 +198,7 @@ function backlinks() {
 	});
 }
 
-/** jreb__md_explorer__library__graph: the link graph around a file. */
+/** md_explorer__library__graph: the link graph around a file. */
 function graph() {
 	return defineTool({
 		name: "graph",
@@ -228,7 +228,7 @@ function graph() {
 	});
 }
 
-/** jreb__md_explorer__library__outline: a note's headings. */
+/** md_explorer__library__outline: a note's headings. */
 function outline() {
 	return defineTool({
 		name: "outline",
@@ -246,7 +246,7 @@ function outline() {
 	});
 }
 
-/** jreb__md_explorer__library__open: shows a page beside the conversation, for the person. */
+/** md_explorer__library__open: shows a page beside the conversation, for the person. */
 function open() {
 	return defineTool({
 		name: "open",
@@ -270,7 +270,7 @@ function open() {
 					// card's button never opens the view at what the library does not hold.
 					const page = await reading.page({ file }, ctx);
 					if (heading !== undefined && !page.outline.some(({ id }) => id === heading)) {
-						throw invalid("args", `jreb.md-explorer: ${file} has no heading ${heading}`, {
+						throw invalid("args", `md-explorer: ${file} has no heading ${heading}`, {
 							message: messages.message("noHeading", file, heading),
 						});
 					}
