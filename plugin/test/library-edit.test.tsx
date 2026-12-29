@@ -4,7 +4,9 @@
 // the pause, its links inert; Save writes the file and returns to reading; an unchanged Save calls nothing and leaves the
 // file's time; a conflict keeps the draft with Copy draft, Reload disk and keep editing, and a move away keeps it too
 // (the banner's Resume); Cancel with changes asks and without leaves; the narrow switch; Ctrl+S; Esc; a CRLF paste sent as
-// LF; a `changed` event during editing. Needs Chrome or Chromium (`CHROMIUM_BIN` names one it doesn't find by itself).
+// LF; a `changed` event during editing; the editor as a window over the page, 80% of the viewport (the whole screen on a
+// phone), closed by Save, Cancel, Esc, its × or a press outside as Cancel would. Needs Chrome or Chromium (`CHROMIUM_BIN`
+// names one it doesn't find by itself).
 
 import assert from "node:assert/strict";
 import { it } from "node:test";
@@ -32,6 +34,12 @@ async function opened(options: { readonly viewport?: typeof PHONE; readonly heig
 	await page.screen.findByRole("heading", { name: "Field guide" });
 	return { page, folder, library, remove: () => removeFolder(folder) };
 }
+
+/** The editor's window (the modal's popup), waited for. */
+const window = () => waitForElement<HTMLElement>("[data-jreb-editor]");
+
+/** How far two numbers are apart, for "about". */
+const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tolerance;
 
 /** The editor's source field, waited for. */
 const source = () =>
@@ -71,6 +79,31 @@ it("offers Edit to an editor and not to a Viewer", async () => {
 	}
 });
 
+it("opens the editor as a window over the page, 80% of the viewport, with the split at 1280", async () => {
+	const { page, remove } = await opened();
+	try {
+		await edit(page);
+		const box = (await window()).getBoundingClientRect();
+		assert.ok(near(box.width, innerWidth * 0.8, 8), `the width is 80%: ${box.width} of ${innerWidth}`);
+		assert.ok(near(box.height, innerHeight * 0.8, 8), `the height is 80%: ${box.height} of ${innerHeight}`);
+		assert.ok(near(box.left + box.width / 2, innerWidth / 2, 1), "centered");
+		// Wide enough for the split: both panes show, the toggle in the toolbar, no switch.
+		assert.ok(shown(document.querySelector("[data-jreb-source]")), "the source shows");
+		await waitFor(() =>
+			assert.ok(shown(document.querySelector("[data-jreb-preview]")), "the preview shows beside it"),
+		);
+		assert.ok(shown(document.querySelector("[data-jreb-layout='split']")), "the split toggle");
+		assert.ok(!shown(document.querySelector("[data-jreb-pane='source']")), "no narrow switch");
+		assert.equal(
+			await page.screen.findByRole("dialog").then((d) => d.hasAttribute("data-jreb-editor")),
+			true,
+			"a dialog",
+		);
+	} finally {
+		await remove();
+	}
+});
+
 it("shows typed text in the preview after the pause, its links inert, and the source keeps the focus", async () => {
 	const { page, remove } = await opened();
 	try {
@@ -102,13 +135,20 @@ it("saves through the file and returns to reading the saved text", async () => {
 	const { page, folder, remove } = await opened();
 	try {
 		const before = await noteOnDisk(folder, "README.md");
-		const area = await edit(page);
-		// At the end of the text: the field clicked (its caret where the press landed), then the end of the document.
-		await page.user.click(area);
-		await page.user.keyboard("{Control>}End{/Control}{Enter}{Enter}Saved from the editor.");
+		await edit(page);
+		// A new paragraph where the field's caret is.
+		await page.user.keyboard("{Enter}{Enter}Saved from the editor.");
 		await page.user.click(await page.screen.findByRole("button", { name: "Save" }));
-		await waitFor(() => assert.ok(document.querySelector("[data-jreb-editor]") === null, "the editor left"));
-		await page.screen.findByText("Saved from the editor.");
+		await waitFor(() => assert.ok(document.querySelector("[data-jreb-editor]") === null, "the window closed"));
+		assert.ok(page.screen.queryByRole("dialog") === null, "no dialog left");
+		// Reading the saved note: its page names the new paragraph, and the file on disk holds it, nothing else changed.
+		await waitFor(() =>
+			assert.match(
+				document.querySelector("[data-jreb-article]")?.textContent ?? "",
+				/Saved from the editor\./,
+				"the saved text",
+			),
+		);
 		assert.match(location.pathname, /\/~\/README\.md$/, "reading the note, in place of the editor's entry");
 		const after = await noteOnDisk(folder, "README.md");
 		assert.equal(
@@ -208,7 +248,7 @@ it("asks before Cancel drops a changed draft, and leaves at once otherwise", asy
 		assert.match(question.textContent ?? "", /Discard your changes\?/);
 		await page.user.click(await page.screen.findByRole("button", { name: "Keep editing" }));
 		await waitFor(() => assert.ok(document.querySelector("[data-jreb-question]") === null, "the question gone"));
-		assert.ok(document.querySelector("[data-jreb-editor]") !== null, "still editing");
+		assert.ok(document.querySelector("[data-jreb-editor]") !== null, "still editing, the window open");
 		assert.match(document.querySelector<HTMLTextAreaElement>("[data-jreb-source]")?.value ?? "", /Touched/);
 		await page.user.keyboard("{Escape}");
 		await page.user.click(await page.screen.findByRole("button", { name: "Discard" }));
@@ -219,10 +259,52 @@ it("asks before Cancel drops a changed draft, and leaves at once otherwise", asy
 	}
 });
 
-it("shows one pane at a time on a phone, switched by Source and Preview", async () => {
+it("closes from its × and from a press outside as Cancel does: asked when changed, at once otherwise", async () => {
+	const { page, remove } = await opened();
+	try {
+		// The × on an unchanged draft: closed at once.
+		await edit(page);
+		await page.user.click(await waitForElement("[data-jreb-close]"));
+		await waitFor(() => assert.ok(document.querySelector("[data-jreb-editor]") === null, "the window closed"));
+		assert.ok(document.querySelector("[data-jreb-drafts]") === null, "nothing kept");
+		// The × on a changed draft: asked; the window stays.
+		await edit(page);
+		await page.user.type(await source(), "Touched");
+		await page.user.click(await waitForElement("[data-jreb-close]"));
+		await waitForElement("[data-jreb-question]");
+		assert.ok(document.querySelector("[data-jreb-editor]") !== null, "the window open under the question");
+		await page.user.click(await page.screen.findByRole("button", { name: "Discard" }));
+		await waitFor(() => assert.ok(document.querySelector("[data-jreb-editor]") === null, "closed after discarding"));
+		// A press outside (the backdrop): unchanged, closed at once; changed, asked.
+		await edit(page);
+		await page.user.mouse.move({ x: 4, y: 4 });
+		await page.user.mouse.down();
+		await page.user.mouse.up();
+		await waitFor(() => assert.ok(document.querySelector("[data-jreb-editor]") === null, "closed from outside"));
+		await edit(page);
+		await page.user.type(await source(), "Touched");
+		await page.user.mouse.move({ x: 4, y: 4 });
+		await page.user.mouse.down();
+		await page.user.mouse.up();
+		await waitForElement("[data-jreb-question]");
+		assert.ok(document.querySelector("[data-jreb-editor]") !== null, "asked, the window open");
+		await page.user.keyboard("{Escape}");
+		await waitFor(() => assert.ok(document.querySelector("[data-jreb-question]") === null, "the question closed"));
+		assert.ok(document.querySelector("[data-jreb-editor]") !== null, "still editing");
+	} finally {
+		await remove();
+	}
+});
+
+it("fills the screen on a phone, one pane at a time, switched by Source and Preview", async () => {
 	const { page, remove } = await opened({ viewport: PHONE });
 	try {
 		const area = await edit(page);
+		const box = (await window()).getBoundingClientRect();
+		assert.ok(
+			near(box.width, innerWidth, 2) && near(box.height, innerHeight, 2),
+			`the whole screen: ${box.width}×${box.height}`,
+		);
 		assert.ok(shown(area), "the source shows");
 		assert.ok(!shown(document.querySelector("[data-jreb-preview]")), "the preview hidden");
 		assert.ok(!shown(document.querySelector("[data-jreb-layout='split']")), "no split toggle");

@@ -1,18 +1,51 @@
 /*
- * The editor (`editor.tsx`): its toolbar (Save, Cancel, the layout toggles, the standing line), a refusal's ways out, and
- * the panes: the source (`source-pane.tsx`, Elanor's TextArea in the code typeface) and the preview (`preview.tsx`). The
- * pane's width decides the form (`@container`, the editor is the query container): from 840 px the source beside the
- * preview, or the preview alone; below, one pane at a time, by the switch. Elanor's tokens only.
+ * The editor (`editor.tsx`), a window over the page: Elanor's modal sized 80% of the viewport each way (the whole screen
+ * below the narrow breakpoint, `useNarrowViewport`); inside, its toolbar (the note, Save, Cancel, the layout toggles, the
+ * standing line, ×), a refusal's ways out, and the panes: the source (`source-pane.tsx`, Elanor's TextArea in the code
+ * typeface) and the preview (`preview.tsx`). The window's width decides the form (`@container`, the modal is the query
+ * container): from 840 px the source beside the preview, or the preview alone; below, one pane at a time, by the switch.
+ * Elanor's tokens for colors and spacing; the window's size is a layout size.
  */
 
-/* The editor fills the view's body and is the query container its panes are laid out against. */
-.editor {
+/* The window: 80% of the viewport each way, a column the editor fills, the query container of its panes. Elanor's popup
+ * rules (its own width, its padding and gap) are layered, so these unlayered ones win. */
+.modal {
 	display: flex;
-	flex: 1 1 auto;
 	flex-direction: column;
-	container-type: inline-size;
-	min-block-size: 0;
+	inline-size: 80vw;
+	block-size: 80dvh;
+	max-inline-size: 80vw;
+	max-block-size: 80dvh;
 	min-inline-size: 0;
+	min-block-size: 0;
+	container-type: inline-size;
+	gap: 0;
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.viewport {
+	padding: var(--semantic-dimension-space-padding-medium);
+}
+
+.viewportNarrow {
+	padding: 0;
+}
+
+.viewportNarrow .modal {
+	inline-size: 100vw;
+	block-size: 100dvh;
+	max-inline-size: 100vw;
+	max-block-size: 100dvh;
+	border: 0;
+	border-radius: 0;
+}
+
+/* The note's path, the window's title. */
+.title {
+	margin: 0;
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
 }
 
 /* The toolbar: the two acts, the toggles (one shown by the pane's width), the standing line at the end. */
@@ -22,8 +55,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
-	padding-block: var(--semantic-dimension-space-padding-small);
-	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	padding-block: 0 var(--semantic-dimension-space-padding-small);
 	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
 
@@ -40,8 +72,7 @@
 	flex: none;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-x-small);
-	padding: var(--semantic-dimension-space-padding-small);
-	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	padding: var(--semantic-dimension-space-padding-small) 0;
 	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	background-color: var(--semantic-color-background-fill-ghost-warning-hover);
 }
@@ -136,7 +167,7 @@
 	max-inline-size: var(--semantic-dimension-size-max-width-text);
 	margin-inline: auto;
 	padding-block: var(--semantic-dimension-space-padding-small);
-	padding-inline: var(--pane-inset, var(--semantic-dimension-space-padding-small));
+	padding-inline: var(--semantic-dimension-space-padding-small);
 }
 
 /* Below the split's width: the switch shows and the toggle does not; one pane at a time. */
@@ -145,15 +176,15 @@
 		display: none;
 	}
 
-	.editor[data-narrow-pane="source"] .preview {
+	.modal[data-narrow-pane="source"] .preview {
 		display: none;
 	}
 
-	.editor[data-narrow-pane="preview"] .source {
+	.modal[data-narrow-pane="preview"] .source {
 		display: none;
 	}
 
-	.editor[data-narrow-pane="preview"] {
+	.modal[data-narrow-pane="preview"] {
 		user-select: text;
 	}
 }
@@ -164,11 +195,11 @@
 		display: none;
 	}
 
-	.editor[data-wide-layout="preview"] .source {
+	.modal[data-wide-layout="preview"] .source {
 		display: none;
 	}
 
-	.editor[data-wide-layout="preview"] .preview {
+	.modal[data-wide-layout="preview"] .preview {
 		border-inline-start: 0;
 	}
 }

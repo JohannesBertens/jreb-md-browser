@@ -141,8 +141,10 @@ pictures out (see below).
 
 ## Editing
 
-A person with Edit sees **Edit** beside **Source** in the view's title row; the editor opens at `~edit/<file>`. From 840
-pixels of the pane's width the note's source is on the left (the code typeface) and its live preview on the right, drawn
+A person with Edit sees **Edit** beside **Source** in the view's title row; the editor opens at `~edit/<file>` as a window
+over the page, 80% of the viewport each way (the whole screen on a phone, where 80% would be no gain over the page), with
+the page kept behind it. From 840 pixels of the window's width the note's source is on the left (the code typeface) and
+its live preview on the right, drawn
 by the core's `preview` a fifth of a second after the last keystroke and following the source's place (the caret's line,
 or the first visible one); **Preview only** hides the source and **Split** shows both. Below that width (and on a phone)
 one pane shows at a time, switched by **Source** and **Preview**. The source keeps the focus while the preview updates.

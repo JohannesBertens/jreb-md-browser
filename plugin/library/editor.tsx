@@ -1,14 +1,24 @@
-// The editor (`Editor`): a note's draft in the source pane on the left and the live preview on the right at 840 px of the
-// pane or wider (`Preview only` hides the source; `Split` shows both), one pane at a time below with a `Source` / `Preview`
-// switch. The draft is the kept one (`Drafts`, `drafts.ts`) or the file's from the core's `draft`, and every change is kept
-// there: a move away from the editor (a link, Back, the index) keeps it, and the view offers it back. Save (Ctrl+S, Cmd+S)
-// writes through `save` when the text changed (an unchanged save calls nothing, touching no file) and returns to reading
-// the saved page; a refusal keeps the draft open with its words and the ways out: Copy draft, Reload disk (asked first),
-// keep editing. Cancel (Esc) asks before a changed draft is dropped (`question.tsx`). A `changed` event is said in a line,
-// the draft kept. The source keeps the focus while the preview updates.
+// The editor (`Editor`): a window over the page (Elanor's `Modal`, 80% of the viewport each way; the whole screen on a
+// phone, where 80% is no gain) holding a note's draft in the source pane on the left and the live preview on the right at
+// 840 px of the window or wider (`Preview only` hides the source; `Split` shows both), one pane at a time below with a
+// `Source` / `Preview` switch. The draft is the kept one (`Drafts`, `drafts.ts`) or the file's from the core's `draft`, and
+// every change is kept there: a move away from the editor (a link, Back, the index) keeps it, and the view offers it back.
+// Save (Ctrl+S, Cmd+S) writes through `save` when the text changed (an unchanged save calls nothing, touching no file) and
+// returns to reading the saved page; a refusal keeps the draft open with its words and the ways out: Copy draft, Reload disk
+// (asked first), keep editing. Cancel (the button, Esc, the window's × or a press outside) asks before a changed draft is
+// dropped (`question.tsx`), and leaves at once otherwise: the modal never closes on its own. A `changed` event is said in a
+// line, the draft kept. The source keeps the focus while the preview updates.
 
-import { Button, SegmentedControl } from "@earendil-works/elanor-react";
-import { ErrorLine, NotAvailable, useAction, useEvents, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { Button, IconButton, Modal, SegmentedControl } from "@earendil-works/elanor-react";
+import {
+	CloseIcon,
+	ErrorLine,
+	NotAvailable,
+	useAction,
+	useEvents,
+	useMessages,
+	useNarrowViewport,
+} from "@earendil-works/pi-roam/v1/web";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { messages } from "../messages.ts";
 import { type Edit, type Read, useDraft } from "./answers.ts";
@@ -62,6 +72,8 @@ export function Editor({
 	const [line, setLine] = useState(1);
 	const [changedElsewhere, setChangedElsewhere] = useState(false);
 	const [asking, setAsking] = useState<Asking | undefined>(undefined);
+	// The window is the whole screen on a phone: 80% of a small viewport is no gain over the page.
+	const narrow = useNarrowViewport();
 	const area = useRef<HTMLTextAreaElement>(null);
 	const { keep: write, drop, leave } = keep;
 	// Back on the source pane (the switch below the split's width), the field takes the focus again.
@@ -127,141 +139,162 @@ export function Editor({
 		setChangedElsewhere(false);
 		setStanding({ kind: "editing", notice: undefined });
 	};
+	// Ctrl+S / Cmd+S in the window; Escape is the modal's, and its closing requests all come through `cancel`.
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (asking !== undefined) return;
 		if ((event.ctrlKey || event.metaKey) && event.key === "s") {
 			event.preventDefault();
 			void save();
-		} else if (event.key === "Escape") {
-			event.preventDefault();
-			cancel();
 		}
 	};
 	if (edit === undefined) return <NotAvailable />;
 	return (
-		<section
-			aria-label={file}
-			className={styles.editor}
-			data-jreb-editor=""
-			data-narrow-pane={pane}
-			data-wide-layout={layout}
-			onKeyDown={onKeyDown}
+		<Modal.Root
+			modal
+			onOpenChange={(open) => {
+				if (!open) cancel();
+			}}
+			open
 		>
-			<div className={styles.toolbar}>
-				<Button
-					data-jreb-save=""
-					disabled={unchanged || standing.kind === "saving"}
-					hierarchy="primary"
-					onClick={() => void save()}
-				>
-					{t("save")}
-				</Button>
-				<Button data-jreb-cancel="" hierarchy="secondary" onClick={cancel}>
-					{t("cancel")}
-				</Button>
-				<div className={styles.wideToggle}>
-					<SegmentedControl.Root
-						aria-label={t("layout")}
-						density="compact"
-						onValueChange={([next]) => {
-							if (next === "split" || next === "preview") setLayout(next);
-						}}
-						value={[layout]}
+			<Modal.Portal>
+				<Modal.Backdrop variant="blur" />
+				<Modal.Viewport className={narrow ? styles.viewportNarrow : styles.viewport}>
+					<Modal.Popup
+						aria-label={file}
+						className={styles.modal}
+						data-jreb-editor=""
+						data-narrow-pane={pane}
+						data-wide-layout={layout}
+						onKeyDown={onKeyDown}
 					>
-						<SegmentedControl.Item data-jreb-layout="split" value="split">
-							{t("split")}
-						</SegmentedControl.Item>
-						<SegmentedControl.Item data-jreb-layout="preview" value="preview">
-							{t("previewOnly")}
-						</SegmentedControl.Item>
-					</SegmentedControl.Root>
-				</div>
-				<div className={styles.narrowSwitch}>
-					<SegmentedControl.Root
-						aria-label={t("pane")}
-						density="compact"
-						onValueChange={([next]) => {
-							if (next === "source" || next === "preview") setPane(next);
-						}}
-						value={[pane]}
-					>
-						<SegmentedControl.Item data-jreb-pane="source" value="source">
-							{t("source")}
-						</SegmentedControl.Item>
-						<SegmentedControl.Item data-jreb-pane="preview" value="preview">
-							{t("preview")}
-						</SegmentedControl.Item>
-					</SegmentedControl.Root>
-				</div>
-				<StandingLine
-					changedElsewhere={changedElsewhere}
-					crlf={kept?.crlf ?? false}
-					standing={standing}
-					unchanged={unchanged}
-				/>
-			</div>
-			{standing.kind === "refused" ? (
-				<div className={styles.refusal} data-jreb-refusal="">
-					<ErrorLine text={standing.error} />
-					<div className={styles.ways}>
-						<Button data-jreb-copy="" hierarchy="secondary" onClick={() => void copy()}>
-							{t("copyDraft")}
-						</Button>
-						<Button data-jreb-reload="" hierarchy="secondary" onClick={() => setAsking("reload")}>
-							{t("reloadDisk")}
-						</Button>
-						<Button
-							data-jreb-keep-editing=""
-							hierarchy="tertiary"
-							onClick={() => setStanding({ kind: "editing", notice: undefined })}
-						>
-							{t("keepEditing")}
-						</Button>
-					</div>
-				</div>
-			) : null}
-			<div className={styles.panes}>
-				<div className={styles.source}>
-					{kept === undefined ? (
-						draft.kind === "failed" ? (
-							<div className={styles.failed}>
-								<ErrorLine text={draft.error} />
-								<Button data-jreb-back="" hierarchy="secondary" onClick={leave}>
-									{t("back")}
-								</Button>
+						<div className={styles.toolbar}>
+							<Modal.Title className={styles.title}>{file}</Modal.Title>
+							<Button
+								data-jreb-save=""
+								disabled={unchanged || standing.kind === "saving"}
+								hierarchy="primary"
+								onClick={() => void save()}
+							>
+								{t("save")}
+							</Button>
+							<Button data-jreb-cancel="" hierarchy="secondary" onClick={cancel}>
+								{t("cancel")}
+							</Button>
+							<div className={styles.wideToggle}>
+								<SegmentedControl.Root
+									aria-label={t("layout")}
+									density="compact"
+									onValueChange={([next]) => {
+										if (next === "split" || next === "preview") setLayout(next);
+									}}
+									value={[layout]}
+								>
+									<SegmentedControl.Item data-jreb-layout="split" value="split">
+										{t("split")}
+									</SegmentedControl.Item>
+									<SegmentedControl.Item data-jreb-layout="preview" value="preview">
+										{t("previewOnly")}
+									</SegmentedControl.Item>
+								</SegmentedControl.Root>
 							</div>
-						) : (
-							<p className={styles.standing} data-jreb-draft-loading="">
-								{t("loading")}
-							</p>
-						)
-					) : (
-						<SourcePane area={area} label={t("source")} onChange={change} onPlace={setLine} text={kept.text} />
-					)}
-				</div>
-				<div className={styles.preview}>
-					{kept === undefined ? null : (
-						<Preview edit={edit} file={file} line={line} read={read} target={target} text={kept.text} />
-					)}
-				</div>
-			</div>
-			{asking === undefined ? null : (
-				<Question
-					act={asking === "discard" ? t("discard") : t("reload")}
-					cancel={t("keepEditing")}
-					data={{ "data-jreb-asking": asking }}
-					onAct={() => {
-						if (asking === "discard") {
-							drop(file);
-							leave();
-						} else void reload();
-					}}
-					onClose={() => setAsking(undefined)}
-					text={asking === "discard" ? t("discardText", file) : t("reloadText")}
-					title={asking === "discard" ? t("discardTitle") : t("reloadTitle")}
-				/>
-			)}
-		</section>
+							<div className={styles.narrowSwitch}>
+								<SegmentedControl.Root
+									aria-label={t("pane")}
+									density="compact"
+									onValueChange={([next]) => {
+										if (next === "source" || next === "preview") setPane(next);
+									}}
+									value={[pane]}
+								>
+									<SegmentedControl.Item data-jreb-pane="source" value="source">
+										{t("source")}
+									</SegmentedControl.Item>
+									<SegmentedControl.Item data-jreb-pane="preview" value="preview">
+										{t("preview")}
+									</SegmentedControl.Item>
+								</SegmentedControl.Root>
+							</div>
+							<StandingLine
+								changedElsewhere={changedElsewhere}
+								crlf={kept?.crlf ?? false}
+								standing={standing}
+								unchanged={unchanged}
+							/>
+							<IconButton aria-label={t("cancel")} data-jreb-close="" hierarchy="tertiary" onClick={cancel}>
+								<CloseIcon />
+							</IconButton>
+						</div>
+						{standing.kind === "refused" ? (
+							<div className={styles.refusal} data-jreb-refusal="">
+								<ErrorLine text={standing.error} />
+								<div className={styles.ways}>
+									<Button data-jreb-copy="" hierarchy="secondary" onClick={() => void copy()}>
+										{t("copyDraft")}
+									</Button>
+									<Button data-jreb-reload="" hierarchy="secondary" onClick={() => setAsking("reload")}>
+										{t("reloadDisk")}
+									</Button>
+									<Button
+										data-jreb-keep-editing=""
+										hierarchy="tertiary"
+										onClick={() => setStanding({ kind: "editing", notice: undefined })}
+									>
+										{t("keepEditing")}
+									</Button>
+								</div>
+							</div>
+						) : null}
+						<div className={styles.panes}>
+							<div className={styles.source}>
+								{kept === undefined ? (
+									draft.kind === "failed" ? (
+										<div className={styles.failed}>
+											<ErrorLine text={draft.error} />
+											<Button data-jreb-back="" hierarchy="secondary" onClick={leave}>
+												{t("back")}
+											</Button>
+										</div>
+									) : (
+										<p className={styles.standing} data-jreb-draft-loading="">
+											{t("loading")}
+										</p>
+									)
+								) : (
+									<SourcePane
+										area={area}
+										label={t("source")}
+										onChange={change}
+										onPlace={setLine}
+										text={kept.text}
+									/>
+								)}
+							</div>
+							<div className={styles.preview}>
+								{kept === undefined ? null : (
+									<Preview edit={edit} file={file} line={line} read={read} target={target} text={kept.text} />
+								)}
+							</div>
+						</div>
+						{asking === undefined ? null : (
+							<Question
+								act={asking === "discard" ? t("discard") : t("reload")}
+								cancel={t("keepEditing")}
+								data={{ "data-jreb-asking": asking }}
+								onAct={() => {
+									if (asking === "discard") {
+										drop(file);
+										leave();
+									} else void reload();
+								}}
+								onClose={() => setAsking(undefined)}
+								text={asking === "discard" ? t("discardText", file) : t("reloadText")}
+								title={asking === "discard" ? t("discardTitle") : t("reloadTitle")}
+							/>
+						)}
+					</Modal.Popup>
+				</Modal.Viewport>
+			</Modal.Portal>
+		</Modal.Root>
 	);
 }
 
