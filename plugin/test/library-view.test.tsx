@@ -397,11 +397,11 @@ it("shows the source and scrolls to the backlinks", async () => {
 	}
 });
 
-it("sets the article in the UI typeface throughout", async () => {
+it("sets the article and the editor's preview in the UI typeface throughout", async () => {
 	const { page, remove } = await opened();
 	try {
 		await page.screen.findByRole("heading", { name: "Field guide" });
-		// Elanor's prose root and its headings carry the prose (serif) family: the article overrides both with the UI family.
+		// Elanor's prose root and its headings carry the prose (serif) family: the note's body overrides both with the UI family.
 		const family = (selector: string) => getComputedStyle(document.querySelector(selector) as Element).fontFamily;
 		const prose = document.createElement("span");
 		prose.style.fontFamily = "var(--semantic-typography-prose-primary-font-family)";
@@ -416,6 +416,13 @@ it("sets the article in the UI typeface throughout", async () => {
 		assert.deepEqual(headings, [outside, outside], "the headings are in the UI family");
 		assert.equal(body, outside, "the body is in the UI family");
 		assert.match(family("[data-jreb-article] code"), /Niphra Mono/, "code keeps its family");
+		// The editor's preview draws the same body: its headings and text are in the UI family too, its code in the code family.
+		await page.user.click(await page.screen.findByRole("button", { name: "Edit" }));
+		await waitFor(() => assert.ok(document.querySelector("[data-jreb-preview] h1") !== null, "the preview"));
+		assert.equal(family("[data-jreb-preview] h1"), outside, "the preview's heading");
+		assert.equal(family("[data-jreb-preview] p"), outside, "the preview's text");
+		assert.match(family("[data-jreb-preview] code"), /Niphra Mono/, "the preview's code");
+		assert.match(family("[data-jreb-source]"), /Niphra Mono/, "the source is in the code family");
 	} finally {
 		await remove();
 	}

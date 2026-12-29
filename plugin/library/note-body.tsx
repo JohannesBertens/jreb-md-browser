@@ -1,10 +1,12 @@
 // A note's body drawn from the core's tree (`NoteBody`): the tree's blocks under Elanor's prose root (`MarkdownRoot`, the
 // page's one look), each top-level block wrapped and marked with the byte it starts at (`data-jreb-block`), so a place in
 // the source (a line of a draft) finds the block that shows it. Shared by the article (`article.tsx`) and the editor's
-// preview (`preview.tsx`). Memoized: drawn again only when the tree or what it is drawn with changes.
+// preview (`preview.tsx`); its root carries the UI typeface throughout (the `.note` rules of `article.module.css`), so
+// both read alike. Memoized: drawn again only when the tree or what it is drawn with changes.
 
 import { MarkdownRoot } from "@earendil-works/elanor-markdown/react";
 import { memo } from "react";
+import styles from "./article.module.css";
 import { type Drawing, RenderNode } from "./render-node.tsx";
 import type { TreeNode } from "./tree.ts";
 
@@ -17,13 +19,15 @@ export const NoteBody = memo(function NoteBody({
 	readonly drawing: Drawing;
 }) {
 	return (
-		<MarkdownRoot>
-			{tree.children.map((block) => (
-				<div data-jreb-block={block.span[0]} key={block.span[0]}>
-					<RenderNode drawing={drawing} node={block} />
-				</div>
-			))}
-		</MarkdownRoot>
+		<div className={styles.note} data-jreb-note-body="">
+			<MarkdownRoot>
+				{tree.children.map((block) => (
+					<div data-jreb-block={block.span[0]} key={block.span[0]}>
+						<RenderNode drawing={drawing} node={block} />
+					</div>
+				))}
+			</MarkdownRoot>
+		</div>
 	);
 });
 
