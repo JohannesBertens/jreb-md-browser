@@ -4,7 +4,7 @@
 // a save over a stale draft refused; a folder without notes or a missing folder makes nothing; and the machine rule
 // holds: one with Read alone reaches the library only through a place whose folders hold it, never its pictures.
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -388,6 +388,30 @@ describe("a library", () => {
 		);
 		assert.equal(await readFile(join(notes, "math.md"), "utf8"), changed);
 		assert.equal((await call<{ source: string }>(ann, library, "page", { file: "math.md" })).source, changed);
+	});
+
+	it("refuses a draft with a CR by its reason, and leaves the file alone on an unchanged save", async () => {
+		const library = await libraryOf(notes);
+		const draft = await call<{ text: string; tag: string }>(ann, library, "draft", { file: "math.md" });
+		// The core's own reason, for the person: a CR in the draft (the view sends LF).
+		const refusedSave = call(ann, library, "save", {
+			file: "math.md",
+			tag: draft.tag,
+			text: `${draft.text}\r\nMore.\r\n`,
+		});
+		await refused(refusedSave, "invalid", "saveFailed");
+		await assert.rejects(refusedSave, /Use LF in drafts/);
+		// Unchanged: the core sees the text is the file's, nothing is written, and the answer is the same.
+		const before = await stat(join(notes, "math.md"));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		assert.deepEqual(
+			await call<unknown>(ann, library, "save", { file: "math.md", tag: draft.tag, text: draft.text }),
+			{
+				saved: true,
+			},
+		);
+		const after = await stat(join(notes, "math.md"));
+		assert.equal(after.mtimeMs, before.mtimeMs, "untouched");
 	});
 
 	it("refuses a folder without notes, a missing folder and a file, making nothing", async () => {

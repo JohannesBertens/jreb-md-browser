@@ -19,6 +19,7 @@ import {
 	isChordError,
 	type PiRoamPrincipal,
 	type Reference,
+	type Static,
 	ThingId,
 	WorkspaceId,
 	withAbortSignal,
@@ -45,7 +46,7 @@ import {
 } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { type LibraryId, LibraryKind } from "./contract.ts";
+import { type Draft, type LibraryId, LibraryKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import {
 	type Attachment,
@@ -145,16 +146,24 @@ export default defineFacet((host) => {
 					// asked for again, and the tag no longer names the file): the save is refused, writing nothing.
 					await readers.refresh(workspace, ctx);
 					const check = await readers.call<CheckAnswer>(workspace, "check_save", { file, tag, text }, ctx);
-					// The core's refusal is an answer with its reason: the person's to read.
+					// The core's refusal is an answer with its reason, the person's to read: a change on disk keeps the draft
+					// open with its ways out; any other reason (a CR in the text, the limits, a control character) is said.
 					if (!check.ok) {
 						throw invalid("args", `md-explorer: ${file}: ${check.reason}`, {
-							message: messages.message("changedOnDisk"),
+							message:
+								check.reason === "File changed on disk"
+									? messages.message("changedOnDisk")
+									: messages.message("saveFailed", check.reason),
 						});
 					}
-					const at = await reachedMachine(things, keep.value, workspace, place.machine, ctx);
-					await writeText(at, place.folder, file, text, ctx);
-					// Listed anew again: the core reads the saved note from the disk, the truth of it.
-					await readers.refresh(workspace, ctx);
+					// The file's own text saved back writes nothing: the file stays as it is, its time too.
+					const now = await readers.call<Static<typeof Draft>>(workspace, "draft", { file }, ctx);
+					if (now.text !== text) {
+						const at = await reachedMachine(things, keep.value, workspace, place.machine, ctx);
+						await writeText(at, place.folder, file, text, ctx);
+						// Listed anew again: the core reads the saved note from the disk, the truth of it.
+						await readers.refresh(workspace, ctx);
+					}
 					return { saved: true };
 				},
 			};
