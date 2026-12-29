@@ -375,6 +375,18 @@ describe("a library", () => {
 		assert.equal(await readFile(join(notes, "math.md"), "utf8"), text);
 	});
 
+	it("preserves CRLF on disk when saving a changed LF draft", async () => {
+		const file = "math.md";
+		const path = join(notes, file);
+		await writeFile(path, "# Math\r\nFirst line\r\n");
+		const library = await libraryOf(notes);
+		const draft = await call<{ text: string; tag: string; crlf: boolean }>(ann, library, "draft", { file });
+		assert.equal(draft.crlf, true);
+		assert.equal(draft.text, "# Math\nFirst line\n");
+		await call(ann, library, "save", { file, tag: draft.tag, text: `${draft.text}Last line` });
+		assert.deepEqual(await readFile(path), Buffer.from("# Math\r\nFirst line\r\nLast line"));
+	});
+
 	it("refuses a save over a draft taken before a change on disk, writing nothing", async () => {
 		const library = await libraryOf(notes);
 		const draft = await call<{ tag: string }>(ann, library, "draft", { file: "math.md" });

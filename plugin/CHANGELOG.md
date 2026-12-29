@@ -1,18 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Saving a changed note now preserves CRLF line endings instead of converting them to LF.
+
 ## [0.2.0]
 
 ### Added
 
-- Editing in the view: **Edit** beside **Source** for a Participant opens the note's editor (`~edit/<file>`) as a window
-  over the page, 80% of the viewport each way (the whole screen on a phone): the source on the left and its live preview
-  on the right from 840 px of the window (one pane at a time below, switched by Source and Preview), **Save** (Ctrl+S, Cmd+S) through the kind's `save`, **Cancel** (Esc, asked before a changed draft is
-  dropped), a refused save keeping the draft with **Copy draft**, **Reload disk** and **Keep editing**, a `changed`
-  event said in a line with the draft kept. The draft is the page's (kept in the browser per person and device): moving
-  away from the editor keeps it and the view offers **Resume** and **Discard** until it is saved or dropped; the window's
-  ×, a press outside it and Esc close it as Cancel does, never dropping a draft silently. An
-  unchanged save writes nothing (the server compares too); a CRLF paste goes as LF; a file's CRLF are kept on save.
-- `save` refuses with the core's own reason for anything but a change on disk ("The note could not be saved: …").
+- Participants and higher can edit notes in a window over the page (`~edit/<file>`). The live preview appears beside the source at editor widths of 840 px or more. Narrower windows switch between source and preview.
+- Save with Ctrl+S or Cmd+S. Esc asks before discarding changes. Navigating away keeps the draft in browser storage with **Resume** and **Discard** actions.
+- A refused save explains the reason and keeps the draft open with **Copy draft**, **Reload disk** and **Keep editing**. Unchanged saves leave the file untouched.
+
+### Known limitation
+
+- Saving a changed note writes LF line endings even if the original used CRLF.
 
 ## [0.1.0]
 

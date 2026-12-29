@@ -1,9 +1,6 @@
 # Markdown libraries
 
-A Markdown library is a folder of Markdown notes on a machine the Pi reaches, read through the Markdown core of
-the md-explorer reader, compiled to WebAssembly and running on the Pi's server. This page is for the people who use one and the
-agents who work in a Pi that has them: what a library is, who may read and edit it, the tools an agent has, how the
-view's address is spelled, how pictures reach the page, how editing works, and what 0.2 leaves out.
+A library lets you read and edit a folder of Markdown notes on a machine your Pi can reach. The files stay on that machine. The Pi Roam server runs the Markdown core as WebAssembly.
 
 ## What a library is
 
@@ -41,14 +38,7 @@ matches), `search` (hits across the notes with their byte spans, or with `backli
 `resolve` (where a link leads), `asset` (a picture's signed address and type, for the page), `refresh`, and the
 `changed` event.
 
-**Edit** is a Participant's and gives Read. It adds `draft` (a note's text as it is on disk, with the tag a save hands
-back), `preview` (the page a draft would make) and `save` (writes the draft unless the note changed since the tag was
-given). A save lists the folder anew first, so a change on disk is one the core sees, and refuses with "The note changed
-on disk since it was opened. Copy your draft, reload the file and apply your change anew."; any other reason the core
-gives (a carriage return in the text, the limits below, a control character) is refused with that reason ("The note could
-not be saved: Use LF in drafts."). A save of the file's own text writes nothing. An accepted save is written atomically
-(a temporary file beside the note, flushed, renamed over it) and the folder is listed anew after it, so the view's `changed`
-event brings the saved page. No tool edits: see the tools below.
+**Edit** is available to Participants and higher and includes Read. `draft` returns the text and a version tag, `preview` renders a draft without writing it, and `save` checks the tag and validates the text before replacing the note. See [Editing](#editing) for limits and conflict recovery. No library tool requests Edit.
 
 ## The machine rule
 
@@ -57,7 +47,7 @@ make:
 
 - A person with **Use** on the machine reaches any folder on it, anywhere.
 - A person with **Read** alone (a Viewer or a Participant without Use) reaches only the place's folders: the library's
-  folder must be one of them (symbolic links followed, then checked).
+  folder must be within them (symbolic links followed, then checked).
 - An agent with Work on the machine reaches any folder on it, as everywhere; without Work, nothing.
 
 The `making` checks the same for the maker (the server itself may name any machine). A refusal carries the words of the
@@ -141,44 +131,26 @@ pictures out (see below).
 
 ## Editing
 
-A person with Edit sees **Edit** beside **Source** in the view's title row; the editor opens at `~edit/<file>` as a window
-over the page, 80% of the viewport each way (the whole screen on a phone, where 80% would be no gain over the page), with
-the page kept behind it. From 840 pixels of the window's width the note's source is on the left (the code typeface) and
-its live preview on the right, drawn
-by the core's `preview` a fifth of a second after the last keystroke and following the source's place (the caret's line,
-or the first visible one); **Preview only** hides the source and **Split** shows both. Below that width (and on a phone)
-one pane shows at a time, switched by **Source** and **Preview**. The source keeps the focus while the preview updates.
-Links in a preview are text, and diagrams are drawn but inert: following a link is reading's.
+Choose **Edit** beside **Source** to open an editor over the page. The window uses 80% of the viewport in each direction and fills the screen on a phone. The **editor width**, not the browser width, determines the layout:
 
-**Save** (the button, Ctrl+S or Cmd+S) sends the draft through `save` with the tag `draft` gave; the view then returns
-to reading the saved page. A save of the file's own text asks nothing and leaves the editor. A refused save keeps the
-draft open with its words and three ways out: **Copy draft** (the clipboard; the line then says so), **Reload disk**
-(asked first; the file's text as it is now replaces the draft), and **Keep editing**. **Cancel** (the button or Esc)
-asks before a changed draft is dropped, and leaves at once otherwise.
+- At 840 px or wider, type on the left and follow the preview on the right. **Preview only** hides the source; **Split** restores it.
+- Below 840 px, switch between **Source** and **Preview**.
 
-The draft is the page's: it is kept for the library while you move around (a link, Back, the index, a card's **Open in
-library** all leave the editor, and a line under the title row offers **Resume** and **Discard**), kept in the browser
-for the person and the device across reloads, and written to the note only by Save. There is **no autosave and no crash
-recovery** of the note itself: what is not saved is not on disk, and the browser's storage may be cleared; keep backups.
-While a draft is open, a `changed` event (another writer, another session) is said in a line ("The library changed; your
-draft is kept.") and does not replace what the editor shows; a later Save is refused as a conflict. A paste with CRLF
-line endings is taken as LF; a file with CRLF keeps them on save (the line says so). Browser close warnings are not
-relied on.
+The preview updates about 200 ms after you stop typing and follows your position in the source. Links and diagrams aren’t interactive in the preview.
 
-Only existing, indexed UTF-8 Markdown notes up to 1 MiB, 60,000 lines and 32,000 bytes a line are editable; a draft the
-core refuses (a read-only file, mixed line endings, a symlink, a note past a limit) is said in the editor's place with a
-way back.
+**Save** (Ctrl+S or Cmd+S) writes the note and returns to reading. Saving unchanged text leaves the file untouched. If you choose **Cancel** (Esc), close the window or click outside it, the editor asks before discarding changes.
 
-## What 0.2 leaves out
+**Returning to a draft.** If you navigate away instead, choose **Resume** or **Discard** when you return. Drafts are stored in the browser for your account and device, separately for each library and note. They can survive a reload, but clearing browser storage can erase them. There is no autosave to the note.
 
-- **Remote pictures.** The page's CSP blocks them; a note shows the picture's description with a note saying so. 0.2
-  plans an allowlisted proxy route, capped per picture.
-- **The coding rail's action.** "Open as Markdown library" on a project's row waits for the rail's API to allow it;
-  a project's **+ New** offering a library first carries the intent.
-- **Agent writes.** No tool edits a note (by decision); agents edit the files themselves.
-- **Watching the folder.** A listing is taken as current for 30 seconds and listed anew on `refresh`; 0.2 plans
-  `env.watch` so a change on disk moves the revision by itself.
-- **Page-side graph layout.** The positions (`x`, `y`) come from the core's deterministic layout; the page zooms and
-  pans. 0.2 may lay out on the page.
-- **Math.** The core parses `$…$` and `$$…$$` into math nodes and the view draws them through the page's formula
-  engine (KaTeX); the standalone terminal and browser readers of md-explorer show the TeX as written.
+**Conflicts.** A library change doesn’t replace an open draft. Before saving, the server refreshes the folder and checks the note’s version tag. If it detects a conflict, the draft stays open. Choose **Keep editing**, or use **Copy draft**, verify your clipboard, then **Reload disk** and reapply your changes. Reloading replaces the draft after confirmation.
+
+**File limits.** Edit existing UTF-8 Markdown notes only: at most 1 MiB, 60,000 lines and 32,000 bytes per line. Mixed line endings and unsupported control characters are refused. Symbolic links are skipped. The machine must allow creating a temporary file in the library root and renaming it over the note. The plugin does not copy the original file’s permissions or lock out other writers.
+
+**Line endings.** Drafts use LF. On save, the server restores CRLF if the original note used it. This fix is unreleased: the npm package at 0.2.0 writes LF when you change a CRLF note.
+
+## Reading limits and differences
+
+- **Images.** The page blocks remote images and shows their descriptions instead. Local pictures use the signed URLs described above.
+- **External changes.** The plugin doesn’t watch the folder. The next request after the 30-second cache interval checks for changes. The `refresh` method forces a new listing.
+- **Graph.** The server computes positions. The page supports scope, filtering, zoom and pan. Only the `graph` tool exposes `expand`.
+- **Math.** Pi Roam renders `$…$` and `$$…$$` with KaTeX. The standalone readers show the TeX source.

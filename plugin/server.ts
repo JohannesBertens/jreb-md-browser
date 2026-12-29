@@ -160,7 +160,7 @@ export default defineFacet((host) => {
 					const now = await readers.call<Static<typeof Draft>>(workspace, "draft", { file }, ctx);
 					if (now.text !== text) {
 						const at = await reachedMachine(things, keep.value, workspace, place.machine, ctx);
-						await writeText(at, place.folder, file, text, ctx);
+						await writeText(at, place.folder, file, now.crlf ? text.replaceAll("\n", "\r\n") : text, ctx);
 						// Listed anew again: the core reads the saved note from the disk, the truth of it.
 						await readers.refresh(workspace, ctx);
 					}

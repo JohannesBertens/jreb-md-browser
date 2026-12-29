@@ -1,5 +1,7 @@
 # Local editing
 
+This guide covers the standalone terminal and browser. The Pi Roam plugin [Markdown libraries](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/docs/libraries.md) uses your role instead of `--edit` and keeps drafts in browser storage.
+
 Editing is opt-in from v0.7.0. [Install md-explorer](../README.md#getting-started), then run one of these commands in a trusted folder.
 
 ```sh

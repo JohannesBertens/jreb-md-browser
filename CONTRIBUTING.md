@@ -2,6 +2,8 @@
 
 People and coding agents use the same review process. Start with a concrete example of what you want to improve. For a bug, include the smallest Markdown file that reproduces it, the command, expected and actual output, and `md-explorer --version`. Include the terminal or browser version and OS for display issues. Replace private notes, paths and tokens with sample data.
 
+For plugin issues, include the Pi Roam and plugin versions, your role and whether the notes are on This device or a remote machine.
+
 For editing changes, read [Local editing](docs/Editing.md). Test with temporary notes. Cover version conflicts, unchanged file contents, canceled drafts and both split and narrow layouts. Run the paired browser tests to check that navigation preserves drafts.
 
 ## Set up a checkout
@@ -32,7 +34,7 @@ Read the [architecture guide](docs/Architecture.md) before changing behavior sha
 
 ## Test your change
 
-Add a regression test that fails before the fix. Follow the [development setup](README.md#development) and run `./scripts/check.sh` before committing and pushing. The same result covers both steps when the tested tree is unchanged. The suite includes paired browser and terminal tests, and the Pi Roam plugin's checks and tests (the plugin follows [Pi Roam's rules for plugins](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md#develop); its texts live in `plugin/messages.ts`, its API is `plugin/contract.ts`). For an installer change, set `MD_EXPLORER_INSTALL_DIR` to an empty temporary directory and verify the installed version. Check that a bad checksum leaves the previous binary intact.
+The full suite needs Node.js 26.15.1 or later for the plugin. Node.js 22 still suffices for the standalone build above. Add a regression test that fails before the fix. Follow the [development setup](README.md#development) and run `./scripts/check.sh` before committing and pushing. The same result covers both steps when the tested tree is unchanged. The suite includes paired browser and terminal tests, and the Pi Roam plugin's checks and tests (the plugin follows [Pi Roam's rules for plugins](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md#develop); its texts live in `plugin/messages.ts`, its API is `plugin/contract.ts`). For an installer change, set `MD_EXPLORER_INSTALL_DIR` to an empty temporary directory and verify the installed version. Check that a bad checksum leaves the previous binary intact.
 
 To build the documentation, run `./scripts/setup.sh` once and then `PATH="$PWD/target/checks/bin:$PATH" sh packaging/docs.sh` from the repository root. Serve the result with `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site`. Edit the source Markdown. The generated site stays under `dist/`.
 

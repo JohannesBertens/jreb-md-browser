@@ -1,5 +1,5 @@
 site_name: md-explorer
-site_description: Read and edit local Markdown in a paired terminal and browser with live preview.
+site_description: Read and edit Markdown in your terminal, in a browser or in Pi Roam.
 site_url: https://johannesbertens.github.io/jreb-md-browser/
 repo_url: https://github.com/JohannesBertens/jreb-md-browser
 edit_uri: ''

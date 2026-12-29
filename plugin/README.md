@@ -1,27 +1,26 @@
 # Markdown libraries
 
-A **Markdown library** is a folder of notes on one of your machines, read in Pi Roam: the folder's tree, each note as a
-page with its outline, wiki links, backlinks, the link graph around a note and search over the text. The Markdown core
-of the [md-explorer](https://github.com/JohannesBertens/jreb-md-browser) reader runs as WebAssembly on the Pi's server, so the
-machine holding the notes installs nothing. Make a library with **+ New** at a place (a project's own folder is offered
-first) or with the make form's folder picker; the folder must hold at least one note. **Read** (a Viewer's) shows the
-library and lets agents search it; **Edit** (a Participant's) also opens the editor (**Edit** beside **Source**, a window
-over the page, 80% of the viewport, the whole screen on a phone): the note's source on the left and its live preview on
-the right, **Save** (Ctrl+S, Cmd+S) and **Cancel** (Esc), a refused
-save keeping the draft with **Copy draft**, **Reload disk** and keep editing; a draft is kept while you move around and
-offered back until it is saved or discarded. Your agents get `files`, `search`, `backlinks`, `graph`, `outline` and
-`open` as `md_explorer__library__<verb>`, with cards in the transcript: **Open in library** on `open`, `backlinks` and
-`graph` shows the note beside the conversation. There is no agent write tool: agents edit notes as files themselves
-through the machine's files, and the library's refresh picks the change up. A library mentioned with `@` expands to where
-it is and the notes it holds. The view's address names a page (`~/notes/Guide.md`, at a heading `…/h/<id>` or at a
-search hit `…/hit/<revision>/<start>/<end>`), a note's graph (`~graph/<file>/<scope>/q/<words>`), its source
-(`~raw/<file>`) and its editor (`~edit/<file>`). [docs/libraries.md](docs/libraries.md) has the rest: the ticks, the
-machine rule, each tool's answer, the address pieces, pictures, editing, and what 0.2 leaves out.
+Read and edit an existing folder of Markdown notes in Pi Roam. Follow wiki links, search across files, inspect backlinks and explore the link graph. The [md-explorer](https://github.com/JohannesBertens/jreb-md-browser) core runs as WebAssembly on your Pi. Nothing extra needs to run on the machine holding the notes.
 
-Install it from its folder (`pi-roam plugin install <folder>`), from npm (`pi-roam plugin install npm:jreb-md-explorer`)
-or with **Add plugin** on the Plugins page. Pi Roam knows the plugin as `md-explorer`; its npm package is
-`jreb-md-explorer`, because `md-explorer` is taken there by another package. It needs Pi Roam 1.12 or later on the Pi
-and nothing on the machine that holds the notes.
+## Install
+
+Use Pi Roam 1.12.x or a compatible later 1.x release and Node.js 26.15.1 or newer. Choose **Add plugin** on the Plugins page or run:
+
+```sh
+pi-roam plugin install npm:jreb-md-explorer
+```
+
+Pi Roam calls the plugin `md-explorer`. Use **`jreb-md-explorer`** on npm: the unprefixed name belongs to a different package. To try a checkout instead, run `pi-roam plugin install ./plugin` from the repository root.
+
+## Open a folder
+
+As an Editor, choose **+ New → Markdown library**. A project offers its own folder first. You can also pick another folder on a machine you can use. The folder must contain at least one `.md`, `.markdown` or `.mdown` file. A root `README.md` opens first if present.
+
+- **Read (Viewer or higher).** Use **Find** for files and text, **Contents** for headings, **Graph** for connections and **Source** for raw Markdown. Machine access still applies: with Read alone, the folder must be within the place’s folders.
+- **Edit (Participant or higher).** Choose **Edit** beside **Source**. Wide windows show source and live preview together. On a phone, switch between them. **Save** (Ctrl+S or Cmd+S) writes to the original file. **Cancel** (Esc) asks before discarding changes. Navigate away to keep a draft and choose **Resume** to return. If a save conflicts, **Copy draft** before **Reload disk**.
+- **Ask an agent.** Mention the library with `@` and ask, “Find the rollback instructions and open that heading.” Choose **Open in library** on the card. The six tools (`files`, `search`, `backlinks`, `graph`, `outline`, `open`) are read-only. An agent with separate file access can still change notes.
+
+See the [library reference](docs/libraries.md) for roles, tool arguments, addresses, images, index limits and editing limits. See the [plugin changelog](CHANGELOG.md) for version history.
 
 ## Develop
 

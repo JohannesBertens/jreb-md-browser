@@ -1,8 +1,8 @@
 # md-explorer
 
-Read and optionally edit a folder of Markdown in your terminal, in a browser, or in both at once. Search across files, follow wiki links, jump to headings and see which notes link back to the page you’re reading. The reader works on the files in place and keeps its index in memory.
+Read and edit Markdown files in place. Use the terminal and browser separately or pair them to follow the same passage in both. In **Pi Roam**, open a folder as a Markdown library and explore it with an agent. All three use the same Rust core for search, wiki links, backlinks and the link graph.
 
-[Documentation](https://johannesbertens.github.io/jreb-md-browser/) · [Install](#getting-started) · [Run](#usage) · [Editing](#edit-an-existing-note) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Documentation](https://johannesbertens.github.io/jreb-md-browser/) · [Standalone install](#getting-started) · [Pi Roam plugin](#pi-roam-plugin) · [Run](#usage) · [Editing](#edit-an-existing-note) · [Terminal controls](#terminal-controls) · [Browser](#finding-a-page-in-the-browser) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Getting started
 
@@ -48,7 +48,7 @@ To update later, run `brew update` followed by `brew upgrade johannesbertens/md-
 
 ### Standalone download
 
-If you download manually, choose the archive for your system and get `SHA256SUMS` from the **same release**. The `.tgz` files are for the npm launcher.
+If you download manually, choose the archive for your system and get `SHA256SUMS` from the **same release**. The `.tgz` files are npm packages, not standalone downloads.
 
 | System | Archive ending |
 | --- | --- |
@@ -213,6 +213,10 @@ flowchart LR
   Core --> TUI[reader-tui]
   Web --> Browser
   TUI --> Terminal
+  Core --> WASM[md-wasm]
+  WASM --> Pi[Pi Roam server]
+  Pi --> Library[Markdown library]
+  Pi --> Agents[Agent tools]
 ```
 
 ## Finding a page in the browser
@@ -283,20 +287,31 @@ target/tui-only/release/md-explorer
 | Command not found | Run `command -v md-explorer` on macOS or Linux, or `Get-Command md-explorer` in PowerShell. Check your PATH and reopen the terminal. |
 | The browser opens instead of the terminal | Check `md-explorer --version`. Use `md-explorer tui` to force terminal mode. The terminal reader needs interactive input and output. |
 | Ctrl+P does nothing | Use the full v0.7.0 build. Try `w` if your terminal intercepts Ctrl+P. If the browser stays closed, open the URL in the status line. |
-| Edit is missing or disabled | Check that you started v0.7.0 with `--edit`. Check [file limits and permissions](docs/Editing.md#file-and-security-limits). |
+| Edit is missing or disabled | For standalone readers, use `--edit` and check [file limits and permissions](docs/Editing.md#file-and-security-limits). In [Pi Roam](#pi-roam-plugin), check your role. |
 | A save conflicts with a change on disk | Copy the draft before reloading. Compare it with the current file and reapply your changes. |
 | Images look like blocks | Check the [terminal graphics table](#terminal-images), unset `NO_COLOR` and restart the reader. Try the browser for full detail. |
 | A note is missing | Check the working directory, extension and [access rules](#local-access). Save the file as UTF-8 and refresh. |
 
 ## Pi Roam plugin
 
-**Markdown libraries** is a [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin) built on the same core, compiled to WebAssembly: read a folder of notes on a machine your Pi reaches with its tree, outline, wiki links, backlinks, link graph and search, and let agents search it and open its pages beside the conversation, with nothing installed on that machine. Pi Roam knows it as `md-explorer`; it is published on npm as `jreb-md-explorer`. Install it with `pi-roam plugin install npm:jreb-md-explorer` or **Add plugin** on the Plugins page. See the plugin's [README](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md).
+Install **Markdown libraries** separately on your Pi. The plugin has its own version (0.2.0), independent of the standalone readers (v0.7.0). The plugin runs the Markdown core as WebAssembly on the Pi Roam server. You don’t need the standalone executable on the machine that holds your notes.
+
+```sh
+pi-roam plugin install npm:jreb-md-explorer
+```
+
+1. As an Editor, choose **+ New → Markdown library** in a project. Accept the project folder or pick a machine and a folder with at least one Markdown note.
+2. Open a note. Use **Find** to search, **Contents** to jump to a heading or **Graph** to explore links. To try the sample notes, select this repository’s `fixtures/` folder and follow **the second setup** from the field guide.
+3. With Edit access (Participant or higher), choose **Edit** beside **Source**. Preview your changes and press **Ctrl+S** or **Cmd+S** to save. Pi Roam permissions replace the standalone `--edit` flag.
+4. In a conversation, mention the library with `@` and ask, “Which notes link to `notes/Guide.md`? Open its second Setup heading.” Choose **Open in library** on the response card to see the passage beside the conversation. The library tools don’t write files.
+
+See the [plugin overview](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md) for requirements and the [library reference](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/docs/libraries.md) for machine access, index limits, draft recovery and agent tools.
 
 ## Development
 
 See [Contributing](CONTRIBUTING.md) for the project layout, coding agent guidance and pull request checklist.
 
-Before committing or pushing, run the local suite on macOS, Linux or WSL. Install Rust via rustup, Node.js 22+ with npm, Python 3 with venv and pip, actionlint and ShellCheck. See [AGENTS.md](https://github.com/JohannesBertens/jreb-md-browser/blob/main/AGENTS.md) for the full checklist.
+Before committing or pushing, run the local suite on macOS, Linux or WSL. Install Rust via rustup, Node.js 26.15.1+ (required by the plugin) with npm, Python 3 with venv and pip, actionlint and ShellCheck. See [AGENTS.md](https://github.com/JohannesBertens/jreb-md-browser/blob/main/AGENTS.md) for the full checklist.
 
 ```sh
 ./scripts/setup.sh  # First checkout and dependency changes

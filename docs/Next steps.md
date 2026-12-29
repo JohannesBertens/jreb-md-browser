@@ -4,7 +4,13 @@ The five reading features below are available in both native modes of **md-explo
 
 ## What comes next
 
-Version 0.7 adds [local editing](Editing.md) with a live preview and explicit saves. The next release ships [Markdown libraries](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin), the Pi Roam plugin built on the same core (the plugin `md-explorer`, version 0.1): a folder of notes on a machine the Pi reaches, read in Pi Roam with its tree, outline, wiki links, backlinks, link graph and search, and agents' tools over it. Plugin 0.2 is planned as: `env.watch`, so a change on disk moves the revision by itself instead of the 30-second listing; a graph laid out on the page; an allowlisted proxy for remote pictures, capped at 5 MiB per image, which the page's CSP keeps out today; editing in the view, over the contract's existing `edit` methods; and "Open as Markdown library" on the coding rail's project rows, once the rail's API allows it. In the standalone readers, drawing math instead of showing the TeX remains to be decided. Optional Vim navigation remains a proposal.
+The standalone readers support [local editing](Editing.md) as of v0.7.0. The separately versioned [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md) added editing in 0.2.0. Its six agent tools are read-only by design. Agents with file access can still edit the underlying files directly.
+
+Possible follow-ups, not scheduled releases:
+
+- Watch for folder changes instead of waiting for a request after the 30-second cache interval.
+- Explore graph expansion and layout in the page, a size-limited allowlist for remote pictures, and a project menu shortcut for opening a library.
+- Consider rendered math and optional Vim navigation in the standalone readers.
 
 These are proposed follow-up checks and improvements. The five sections below describe the shipped behavior they build on.
 

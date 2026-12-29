@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Added **Markdown libraries**, a [Pi Roam plugin](https://github.com/JohannesBertens/jreb-md-browser/tree/main/plugin) in `plugin/` (`md-explorer`, published on npm as `jreb-md-explorer`): read a folder of notes in Pi Roam with its tree, outline, wiki links, backlinks, link graph and search, through the Markdown core compiled to WebAssembly and running on the Pi's server, with nothing installed on the machine that holds the notes. Agents search a library and open its pages beside the conversation.
+- Fixed the Pi Roam editor converting CRLF line endings to LF when saving changes.
+- Added [Markdown libraries](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md), a separately versioned Pi Roam plugin (`jreb-md-explorer` on npm). Browse, search and graph notes on a machine your Pi can reach. Mention a library with `@` and open a note beside the conversation from an agent’s tool card.
+- Plugin 0.2.0 adds a live editor for Participants and higher. Save explicitly, resume a draft after navigating away, or copy it before reloading a conflicting file. The six library tools remain read-only.
 - The repository's suite covers the plugin: `./scripts/setup.sh` installs its dependencies and `./scripts/check.sh` runs its checks, its server, worker and hot-swap tests and its page tests.
 - Licensed under MIT (`LICENSE`); the plugin ships a copy as `plugin/LICENSE`.
 - Internal: the core builds for wasm32. File access sits behind a `Source` trait with a local-folder and a host-fed
