@@ -38,3 +38,8 @@ The plugin ships the Markdown core as `vendor/md_wasm.wasm`, built from `crates/
 `packaging/wasm.sh` (locally) or by the `wasm` job of the repository's workflow (for a release); `vendor/wasm.json`
 records the core's version, the ABI's and the module's SHA-256, and `vendor/NOTICES.txt` the crates in it. The
 repository's `docs/Architecture.md` says how the server feeds it.
+
+## License
+
+MIT, like the md-explorer repository it lives in ([`LICENSE`](https://github.com/JohannesBertens/jreb-md-browser/blob/main/LICENSE);
+this folder's `LICENSE` is a copy of it, and ships with the package).

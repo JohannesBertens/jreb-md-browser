@@ -27,3 +27,4 @@
 - The library's pictures are served through `/x/md-explorer/asset/<workspace>/<library>/<path>` with ranges, by an
   address the `asset` method signs for the reader for an hour (the page sets no cookie), or by a request's own token.
 - The machine rule holds as Files applies it: Use reaches any folder, Read alone only a place's folders.
+- Licensed under MIT (`LICENSE`).

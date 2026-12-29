@@ -306,3 +306,7 @@ Before committing or pushing, run the local suite on macOS, Linux or WSL. Instal
 The check script builds both variants with shared Cargo dependencies and leaves the full reader in `target/release`. It runs Rust, browser, sync, terminal and offline installation tests, then the Pi Roam plugin's checks and tests (`plugin/`). Use `npm start` to rebuild and run the full reader during development.
 
 See [Architecture](docs/Architecture.md) for parsing, rendering and performance, [Next steps](docs/Next%20steps.md) for feature plans and [Releasing](docs/Releasing.md) for distribution checks.
+
+## License
+
+MIT. See [LICENSE](https://github.com/JohannesBertens/jreb-md-browser/blob/main/LICENSE). The Pi Roam plugin in `plugin/` is published under the same license (`plugin/LICENSE`).

@@ -11,6 +11,7 @@
     "packaging/platform.js"
   ],
   "repository": "github:JohannesBertens/jreb-md-browser",
+  "license": "MIT",
   "engines": {
     "node": ">=22"
   },
