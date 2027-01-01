@@ -9,12 +9,13 @@
 
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { BACKGROUND_CONTEXT as context, withTicks } from "@earendil-works/pi-roam/v1";
 import { PHONE } from "@earendil-works/pi-roam/v1/testing";
 import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { getQueriesForElement, waitFor } from "@testing-library/dom";
 import { LibraryKind, LibraryView } from "../contract.ts";
 import { LibraryRoute, pageSpot } from "../library/library-route.ts";
-import { libraryFolder, removeFolder } from "./library.node.ts";
+import { libraryFolder, removeFolder, removeNote } from "./library.node.ts";
 
 /** A page with a library of a folder made for the case, shown at its start; `folder` removed at the case's end. The page of
  * a component test has no chrome frame: the root is made the column of a fixed height the main area is, so the view's own
@@ -281,6 +282,110 @@ it("returns from a heading to the note before on Back", async () => {
 		history.back();
 		await page.screen.findByRole("heading", { name: "Field guide" });
 		assert.equal(location.pathname + location.search, before, "Back lands on the note before");
+	} finally {
+		await remove();
+	}
+});
+
+/** Read the first Setup by scrolling the plain file, not by opening a heading link. */
+async function readSetup(page: ComponentPage) {
+	await page.screen.findByRole("heading", { name: "Field guide" });
+	await openNote(page, "notes/Guide.md");
+	await waitForElement('[data-jreb-article] figure[data-state="drawn"]');
+	assert.match(location.pathname, /\/notes\/Guide\.md$/);
+	const setup = await waitForElement('[data-jreb-heading="setup"]');
+	setup.scrollIntoView({ block: "start" });
+	await page.loaded();
+}
+
+/** The right file alone isn't enough: the first Setup must actually be at the top. */
+async function expectSetup() {
+	const setup = await waitForElement('[data-jreb-heading="setup"]');
+	const scroller = article();
+	assert.ok(scroller !== null);
+	await waitFor(() =>
+		assert.ok(Math.abs(setup.getBoundingClientRect().top - scroller.getBoundingClientRect().top) < 8),
+	);
+}
+
+it("resumes the visible heading only in the library where it was read", async () => {
+	const { page, library, folder, remove } = await opened({ height: 400 });
+	try {
+		await readSetup(page);
+		page.render(null);
+		await waitFor(() => assert.ok(article() === null));
+		// A second library of the very same folder has its own reading position.
+		const other = await page.make(LibraryKind, { name: "Other", input: { folder } });
+		page.show(other, LibraryView);
+		await page.screen.findByRole("heading", { name: "Field guide" });
+		await page.loaded();
+		page.show(library, LibraryView);
+		await expectSetup();
+		await waitFor(() => assert.match(location.pathname, /\/notes\/Guide\.md\/h\/setup$/));
+		assert.equal(page.moves.at(-1)?.kind, "replace", "resuming adds no history step");
+		await openNote(page, "README.md");
+		await page.screen.findByRole("heading", { name: "Field guide" });
+		assert.match(location.pathname, /\/README\.md$/, "the explicit link wins");
+	} finally {
+		await remove();
+	}
+});
+
+it("returns on Back to the heading read by scrolling a plain file", async () => {
+	const { page, remove } = await opened({ height: 400 });
+	try {
+		await readSetup(page);
+		// An index link leaves the article's scroll position alone as we follow it.
+		await openNote(page, "math.md");
+		await page.screen.findByRole("heading", { name: "Formulas" });
+		await page.loaded();
+		history.back();
+		await expectSetup();
+	} finally {
+		await remove();
+	}
+});
+
+it("returns on Back to the heading read after following a different heading link", async () => {
+	const { page, remove } = await opened({ height: 400 });
+	try {
+		await page.user.click(await page.screen.findByRole("link", { name: "the second setup" }));
+		await waitForElement('[data-jreb-article] figure[data-state="drawn"]');
+		assert.match(location.pathname, /\/h\/setup-1$/);
+		const setup = await waitForElement('[data-jreb-heading="setup"]');
+		// A pointer press ends the initial placement while the diagram settles.
+		setup.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+		setup.scrollIntoView({ block: "start" });
+		await page.loaded();
+		await openNote(page, "math.md");
+		await page.screen.findByRole("heading", { name: "Formulas" });
+		await page.loaded();
+		history.back();
+		await expectSetup();
+	} finally {
+		await remove();
+	}
+});
+
+it("falls back to the initial note when the last note was removed", async () => {
+	const { page, library, folder, remove } = await opened();
+	try {
+		await page.screen.findByRole("heading", { name: "Field guide" });
+		await openNote(page, "math.md");
+		await page.screen.findByRole("heading", { name: "Formulas" });
+		await page.loaded();
+		page.render(null);
+		await waitFor(() => assert.ok(article() === null));
+		await removeNote(folder, "math.md");
+		const held = withTicks(
+			await page.host.get(LibraryKind.contract, { workspace: page.team, thing: library }, context),
+			"read",
+		);
+		assert.ok(held !== undefined);
+		await held.refresh({}, context);
+		page.show(library, LibraryView);
+		await page.screen.findByRole("heading", { name: "Field guide" });
+		await waitFor(() => assert.match(location.pathname, /\/README\.md$/));
 	} finally {
 		await remove();
 	}

@@ -90,6 +90,14 @@ notes it holds: "A Markdown library at `/path/to/folder`. Its notes: README.md, 
 **Recommended.** A project's **+ New** offers a library first among what it makes, and the make form offers the
 project's own folder first, so a library of a project's notes is two presses.
 
+## Resuming a note
+
+Open a library without specifying a note to continue at the last heading you were reading. The heading follows the same position as **Contents**. Before the first heading, or if the heading no longer exists, you start at the top of the note. On a first visit or if the note is gone, the library opens its initial note.
+
+Back returns to the earlier visit’s position, even after you’ve read another note. Scrolling doesn’t add history entries. A direct link, a search result or **Open in library** on a tool card takes you to the specified target instead of your last reading position.
+
+The plugin remembers the note path and heading ID in browser storage, separately for each library, person and device. It doesn’t write bookmarks into your files or sync them between devices. Clearing browser storage can reset your place. Drafts are kept separately.
+
 ## The view's address
 
 The kind has one view, `md-explorer.library`, which owns a piece of the library's address. The piece is spelled
@@ -98,7 +106,7 @@ address holds:
 
 | Piece | Shows |
 | --- | --- |
-| (nothing) or `~` | The library at its first note (a `README.md` first). |
+| (nothing) or `~` | The last note and heading read here, otherwise the initial note (a root `README.md` first). |
 | `~/<file>` | The note, as its path below the folder (`~/notes/Guide.md`). |
 | `~/<file>/h/<id>` | The note scrolled to the heading `id` (the `outline`'s). |
 | `~/<file>/hit/<revision>/<start>/<end>` | The note with the bytes of a search hit marked and scrolled to, when the revision is still the catalog's; found at another revision, the hit may be elsewhere now and is not marked. |

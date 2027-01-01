@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pi Roam libraries automatically reopen at the last note and heading you read. Back restores the passage you left on that visit. Each library keeps a separate place per person and device.
 - Fixed the Pi Roam editor converting CRLF line endings to LF when saving changes.
 - Added [Markdown libraries](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md), a separately versioned Pi Roam plugin (`jreb-md-explorer` on npm). Browse, search and graph notes on a machine your Pi can reach. Mention a library with `@` and open a note beside the conversation from an agent’s tool card.
 - Plugin 0.2.0 adds a live editor for Participants and higher. Save explicitly, resume a draft after navigating away, or copy it before reloading a conflicting file. The six library tools remain read-only.

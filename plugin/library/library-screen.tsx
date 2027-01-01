@@ -5,11 +5,10 @@
 // (the note's other looks, a step each), Backlinks (scrolled to under the article), Open in Files (inside a session: the
 // note beside the conversation, in the File pane), and Edit beside Raw for a Participant (the editor of `editor.tsx` at its
 // own piece; a draft kept across moves in `drafts.ts`, offered back by the banner while reading). A note's page is loaded
-// per note and catalog revision (`answers.ts`); the article's scroller is the same element at every entry, so the chrome
-// keeps its place on Back.
+// per note and catalog revision (`answers.ts`); `last-read.ts` keeps the bookmark and resolves a bare arrival.
 
 import { IconButton } from "@earendil-works/elanor-react";
-import { appendedPath } from "@earendil-works/pi-roam/v1";
+import { appendedPath, Me } from "@earendil-works/pi-roam/v1";
 import {
 	CodeIcon,
 	EditIcon,
@@ -18,12 +17,14 @@ import {
 	LanIcon,
 	MenuBookIcon,
 	MenuIcon,
+	NotAvailable,
 	PickerShell,
 	ReplyIcon,
 	SearchIcon,
 	SheetFrame,
 	type ThingViewProps,
 	TitleRow,
+	useHeld,
 	useMessages,
 	useNarrowViewport,
 	usePageSlot,
@@ -35,7 +36,7 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LibraryKind, LibrarySpot } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { type Load, type PageAnswer, type Read, useFiles, usePage } from "./answers.ts";
+import type { Load, PageAnswer, Read } from "./answers.ts";
 import stylesArticle from "./article.module.css";
 import { Article } from "./article.tsx";
 import { Backlinks } from "./backlinks.tsx";
@@ -44,6 +45,7 @@ import { Drafts, type KeptDraft } from "./drafts.ts";
 import { Editor, type Keep } from "./editor.tsx";
 import { GraphView } from "./graph.tsx";
 import { Index } from "./index-tree.tsx";
+import { useReading } from "./last-read.ts";
 import styles from "./library.module.css";
 import { editSpot, graphSpot, type PageAt, pageSpot, rawSpot, scopeOf } from "./library-route.ts";
 import { Outline } from "./outline.tsx";
@@ -80,11 +82,7 @@ export function LibraryScreen({
 	const screen = useRef<HTMLDivElement>(null);
 	const [q, setQ] = useState("");
 	const [focus, setFocus] = useState(0);
-	const [current, setCurrent] = useState<string | undefined>(undefined);
-	// The note the spot is about: the graph's is asked of the core when left out; a page's or source's is the library's first.
-	const file = spot.file ?? (spot.kind === "graph" ? undefined : (initial ?? undefined));
-	const page = usePage(read, spot.kind === "graph" || spot.kind === "edit" ? undefined : file, revision);
-	const files = useFiles(read, q);
+	const { file, page, files, at, current, onCurrent, waiting } = useReading(thing, route, read, initial, revision, q);
 	// The drafts kept for the library (per thing), each change of the editor's written here, read back on any return.
 	const [drafts, setDrafts] = usePageSlot(Drafts, thing);
 	const keep = useMemo<Keep>(
@@ -110,15 +108,7 @@ export function LibraryScreen({
 		setFocus((count) => count + 1);
 		if (narrow) sheet.open(INDEX);
 	}, [narrow, sheet]);
-	const at: PageAt | undefined =
-		spot.kind !== "page"
-			? undefined
-			: spot.heading !== undefined
-				? { kind: "heading", id: spot.heading }
-				: spot.hit === undefined
-					? undefined
-					: { kind: "hit", ...spot.hit };
-	const hit = at?.kind === "hit" ? at : undefined;
+	const hit = spot.hit;
 	const title = file ?? t("kindTitle");
 	const outline = page.kind === "ready" ? page.value.outline : [];
 	const actions = useMemo(
@@ -279,7 +269,8 @@ export function LibraryScreen({
 						file={file}
 						href={href}
 						hit={hit}
-						onCurrent={setCurrent}
+						onCurrent={onCurrent}
+						waiting={waiting}
 						page={page}
 						read={read}
 						target={target}
@@ -306,8 +297,19 @@ export function LibraryScreen({
 	);
 }
 
-/** The page at its spot: the article's scroller from the first frame (its place kept per entry), what it says while the page loads or fails, then the note and its backlinks. */
+/** A stored slot waits for Me. Show a refusal instead of loading forever when the person is unavailable. */
+function WaitingForReader() {
+	const me = useHeld(Me, {}, ["me"]);
+	const { t } = useMessages(messages);
+	if (me.kind === "failed") return <ErrorLine text={me.error} />;
+	if (me.kind === "unavailable") return <NotAvailable />;
+	if (me.kind === "ready") void me.held.data.me;
+	return <p className={styles.faded}>{t("loading")}</p>;
+}
+
+/** A different tag while loading: chrome waits for the real scroller rather than restoring a placeholder. */
 function PageSpot({
+	waiting,
 	page,
 	file,
 	at,
@@ -317,6 +319,7 @@ function PageSpot({
 	href,
 	onCurrent,
 }: {
+	readonly waiting: boolean;
 	readonly page: Load<PageAnswer>;
 	readonly file: string | undefined;
 	readonly at: PageAt | undefined;
@@ -334,9 +337,11 @@ function PageSpot({
 			</Article>
 		);
 	return (
-		<div className={stylesArticle.article} data-jreb-article="" data-selectable="" tabIndex={-1}>
+		<section className={stylesArticle.article}>
 			<div className={stylesArticle.measure}>
-				{page.kind === "failed" ? (
+				{waiting ? (
+					<WaitingForReader />
+				) : page.kind === "failed" ? (
 					<ErrorLine text={page.error} />
 				) : file === undefined ? (
 					<p className={styles.faded}>{t("noPage")}</p>
@@ -346,6 +351,6 @@ function PageSpot({
 					</p>
 				)}
 			</div>
-		</div>
+		</section>
 	);
 }

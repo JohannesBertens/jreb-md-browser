@@ -41,3 +41,8 @@ export async function noteOnDisk(folder: string, file: string): Promise<{ text: 
 export async function writeNote(folder: string, file: string, text: string): Promise<void> {
 	await writeFile(join(folder, file), text);
 }
+
+/** Removes a note while the library is closed. */
+export async function removeNote(folder: string, file: string): Promise<void> {
+	await rm(join(folder, file));
+}

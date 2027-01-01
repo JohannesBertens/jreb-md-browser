@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Reopening a library resumes the last note and heading you read, separately for each library, person and device. Back restores the earlier visit’s reading position. Direct links and search hits still open their targets.
+
 ### Fixed
 
 - Saving a changed note now preserves CRLF line endings instead of converting them to LF.

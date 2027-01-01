@@ -51,9 +51,9 @@ export function usePage(read: Read | undefined, file: string | undefined, revisi
 }
 
 /** The notes whose path matches `q` (every note for no words). */
-export function useFiles(read: Read | undefined, q: string): Load<FilesAnswer> {
+export function useFiles(read: Read | undefined, q: string, revision: number): Load<FilesAnswer> {
 	const ask = useCallback<Ask<FilesAnswer>>((read, ctx) => read.files({ q }, ctx), [q]);
-	return useAnswer(read, `files:${q}`, ask);
+	return useAnswer(read, `files:${revision}:${q}`, ask);
 }
 
 /** The hits of `q` across the notes (nothing asked for no words). */
@@ -139,13 +139,14 @@ export function useGraph(read: Read | undefined, file: string | undefined, scope
  */
 function useAnswer<T, A extends Read>(access: A | undefined, key: string, ask: Ask<T, A> | undefined): Load<T> {
 	const { overlap } = useAction(access);
-	const [state, setState] = useState<{ readonly key: string; readonly load: Load<T> }>();
+	const [state, setState] = useState<{ readonly access: A; readonly key: string; readonly load: Load<T> }>();
 	useEffect(() => {
 		if (access === undefined || ask === undefined) return;
 		let current = true;
 		void overlap((ctx) => ask(access, ctx)).then((result) => {
 			if (!current) return;
 			setState({
+				access,
 				key,
 				load:
 					result.kind === "done"
@@ -157,5 +158,5 @@ function useAnswer<T, A extends Read>(access: A | undefined, key: string, ask: A
 			current = false;
 		};
 	}, [access, key, ask, overlap]);
-	return state?.key === key ? state.load : { kind: "loading" };
+	return state?.key === key && state.access === access ? state.load : { kind: "loading" };
 }

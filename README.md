@@ -305,6 +305,8 @@ pi-roam plugin install npm:jreb-md-explorer
 3. With Edit access (Participant or higher), choose **Edit** beside **Source**. Preview your changes and press **Ctrl+S** or **Cmd+S** to save. Pi Roam permissions replace the standalone `--edit` flag.
 4. In a conversation, mention the library with `@` and ask, “Which notes link to `notes/Guide.md`? Open its second Setup heading.” Choose **Open in library** on the response card to see the passage beside the conversation. The library tools don’t write files.
 
+**In the current checkout:** Each library automatically resumes your last note and heading on this device. Back returns to the passage you left. This is not included in the 0.2.0 npm package.
+
 See the [plugin overview](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/README.md) for requirements and the [library reference](https://github.com/JohannesBertens/jreb-md-browser/blob/main/plugin/docs/libraries.md) for machine access, index limits, draft recovery and agent tools.
 
 ## Development

@@ -4,7 +4,7 @@
 // heading in view; the backlinks after the text (`backlinks.tsx`). The text is drawn once per page (`NoteBody`,
 // memoized: scrolling and the contents' mark render the scroller alone). Select all takes the article (`data-selectable`).
 
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { NoteText } from "../own.ts";
 import type { PageAnswer, Read } from "./answers.ts";
 import styles from "./article.module.css";
@@ -59,7 +59,7 @@ export function Article({
 	const frame = useRef(0);
 	const measure = useCallback(() => {
 		const element = scroller.current;
-		if (element === null) return;
+		if (element === null || element.clientHeight === 0) return;
 		const edge = element.getBoundingClientRect().top + element.clientHeight / 4;
 		let current: string | undefined;
 		for (const heading of element.querySelectorAll<HTMLElement>("[data-jreb-heading]")) {
@@ -72,7 +72,7 @@ export function Article({
 		cancelAnimationFrame(frame.current);
 		frame.current = requestAnimationFrame(measure);
 	};
-	useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
 	// Opened at a heading or a hit: scrolled into view once the page is in, and again as the page's content grows (a
 	// diagram's drawing moves what is below it) until the content is quiet or the person acts; never while the chrome is
 	// putting the scroller back where it was left.
@@ -91,14 +91,13 @@ export function Article({
 		const content = element?.firstElementChild ?? null;
 		if (element === null || content === null || selector === undefined) return;
 		if (opened === "hit" && !marks) return;
-		const place = () => {
-			if (element.dataset.restoring === undefined)
-				element.querySelector(selector)?.scrollIntoView({ block: "start" });
-		};
+		if (element.dataset.restoring !== undefined) return;
+		const place = () => element.querySelector(selector)?.scrollIntoView({ block: "start" });
 		place();
 		// As the content grows (the chrome's rule for the main area: 500 ms of quiet, or the person's act, ends it).
 		let quiet: number | undefined;
 		const observer = new ResizeObserver(() => {
+			if (element.dataset.restoring !== undefined) return stop();
 			place();
 			window.clearTimeout(quiet);
 			quiet = window.setTimeout(() => observer.disconnect(), QUIET_MS);
@@ -108,10 +107,15 @@ export function Article({
 			window.clearTimeout(quiet);
 			observer.disconnect();
 		};
+		// Chrome may find the scroller after this layout effect, and unmark it before the next resize.
+		const restored = () => {
+			if (element.dataset.restoring !== undefined) stop();
+		};
+		element.addEventListener("scroll", restored);
 		for (const type of ACT) element.addEventListener(type, stop, { capture: true, once: true, passive: true });
 		return () => {
-			window.clearTimeout(quiet);
-			observer.disconnect();
+			stop();
+			element.removeEventListener("scroll", restored);
 			for (const type of ACT) element.removeEventListener(type, stop, { capture: true });
 		};
 	}, [page, opened, marks, selector]);
@@ -119,6 +123,7 @@ export function Article({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: measured again for each new page, `page` is the key.
 	useLayoutEffect(() => {
 		measure();
+		return () => cancelAnimationFrame(frame.current);
 	}, [page, measure]);
 	return (
 		<div

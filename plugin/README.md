@@ -14,7 +14,9 @@ Pi Roam calls the plugin `md-explorer`. Use **`jreb-md-explorer`** on npm: the u
 
 ## Open a folder
 
-As an Editor, choose **+ New → Markdown library**. A project offers its own folder first. You can also pick another folder on a machine you can use. The folder must contain at least one `.md`, `.markdown` or `.mdown` file. A root `README.md` opens first if present.
+As an Editor, choose **+ New → Markdown library**. A project offers its own folder first. You can also pick another folder on a machine you can use. The folder must contain at least one `.md`, `.markdown` or `.mdown` file. On your first visit, a root `README.md` opens first if present.
+
+**Reading position.** Reopen a library to return to the last note and heading you read. Each library remembers your place separately in this browser on this device. Back returns to the passage you left on that visit. A link to a specific page, heading or search hit still opens its target.
 
 - **Read (Viewer or higher).** Use **Find** for files and text, **Contents** for headings, **Graph** for connections and **Source** for raw Markdown. Machine access still applies: with Read alone, the folder must be within the place’s folders.
 - **Edit (Participant or higher).** Choose **Edit** beside **Source**. Wide windows show source and live preview together. On a phone, switch between them. **Save** (Ctrl+S or Cmd+S) writes to the original file. **Cancel** (Esc) asks before discarding changes. Navigate away to keep a draft and choose **Resume** to return. If a save conflicts, **Copy draft** before **Reload disk**.
